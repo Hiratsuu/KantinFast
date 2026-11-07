@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { ArrowLeft, Clock, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { STALLS, formatRupiah } from '@/lib/data';
-import type { PickupOption } from '@/lib/types';
 import { useApp } from '@/store';
 
 export function CartSheet() {
@@ -17,10 +15,11 @@ export function CartSheet() {
     removeFromCart,
     openIdentity,
     goHome,
+    pickupOption,
+    setPickupOption,
+    orderNotes,
+    setOrderNotes,
   } = useApp();
-
-  const [pickup, setPickup] = useState<PickupOption>('now');
-  const [notes, setNotes] = useState('');
 
   if (!cartOpen) return null;
 
@@ -36,7 +35,7 @@ export function CartSheet() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col">
+    <div className="fixed inset-0 z-50 flex flex-col md:items-center md:justify-center md:p-6">
       {/* Backdrop */}
       <div
         className="animate-fade-in absolute inset-0 bg-stone-900/50 backdrop-blur-sm"
@@ -44,9 +43,9 @@ export function CartSheet() {
       />
 
       {/* Sheet */}
-      <div className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl">
+      <div className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl md:mt-0 md:max-h-[85vh] md:w-full md:max-w-lg md:rounded-3xl">
         {/* Drag handle */}
-        <div className="flex justify-center pt-3">
+        <div className="flex justify-center pt-3 md:hidden">
           <div className="h-1.5 w-12 rounded-full bg-stone-300" />
         </div>
 
@@ -148,9 +147,9 @@ export function CartSheet() {
                 <h3 className="mb-2.5 text-sm font-bold text-stone-800">Pilih Waktu Ambil</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <button
-                    onClick={() => setPickup('now')}
+                    onClick={() => setPickupOption('now')}
                     className={`btn-press rounded-2xl border-2 p-3 text-left transition-colors ${
-                      pickup === 'now'
+                      pickupOption === 'now'
                         ? 'border-primary-500 bg-primary-50'
                         : 'border-stone-200 bg-white'
                     }`}
@@ -162,9 +161,9 @@ export function CartSheet() {
                     <p className="mt-1 text-xs text-stone-500">± 10 menit lagi</p>
                   </button>
                   <button
-                    onClick={() => setPickup('later')}
+                    onClick={() => setPickupOption('later')}
                     className={`btn-press rounded-2xl border-2 p-3 text-left transition-colors ${
-                      pickup === 'later'
+                      pickupOption === 'later'
                         ? 'border-primary-500 bg-primary-50'
                         : 'border-stone-200 bg-white'
                     }`}
@@ -182,8 +181,8 @@ export function CartSheet() {
               <div className="mt-4">
                 <h3 className="mb-2 text-sm font-bold text-stone-800">Catatan Pesanan (Opsional)</h3>
                 <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  value={orderNotes}
+                  onChange={(e) => setOrderNotes(e.target.value)}
                   rows={2}
                   placeholder="Contoh: Geprek cabai 2, jangan terlalu asin"
                   className="w-full resize-none rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"

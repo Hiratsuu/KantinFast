@@ -1,30 +1,30 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Clock, Minus, Plus, Star, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, Clock, Plus, Star, UtensilsCrossed } from 'lucide-react';
 import { STALLS, formatRupiah } from '@/lib/data';
-import type { MenuItem, StallId } from '@/lib/types';
+import type { MenuItem } from '@/lib/types';
 import { useApp } from '@/store';
 import { CartBadge } from '@/components/CartBadge';
 
 export function MenuPage() {
   const { selectedStallId, goHome, cartCount, openCart, addToCart, cartTotal, cart } = useApp();
   const stall = STALLS.find((s) => s.id === selectedStallId);
-
-  if (!stall) return null;
-
   const [activeCategory, setActiveCategory] = useState<'all' | 'Makanan' | 'Minuman'>('all');
 
   const filteredMenu = useMemo(() => {
+    if (!stall) return [];
     if (activeCategory === 'all') return stall.menu;
     return stall.menu.filter((m) => m.category === activeCategory);
   }, [stall, activeCategory]);
+
+  if (!stall) return null;
 
   const categories: Array<'all' | 'Makanan' | 'Minuman'> = ['all', 'Makanan', 'Minuman'];
 
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm">
-        <div className="mx-auto max-w-md px-4">
+      <header className="sticky top-0 z-40 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm md:top-16 md:pb-4 md:pt-4">
+        <div className="mx-auto w-full max-w-6xl px-4 md:px-8">
           <div className="flex items-center justify-between">
             <button
               onClick={goHome}
@@ -33,16 +33,18 @@ export function MenuPage() {
               <ArrowLeft className="h-4 w-4" />
               Kembali
             </button>
-            <CartBadge count={cartCount} onClick={openCart} />
+            <div className="md:hidden">
+              <CartBadge count={cartCount} onClick={openCart} />
+            </div>
           </div>
 
           {/* Stall info */}
-          <div className="mt-3 flex items-center gap-3">
-            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl">
+          <div className="mt-3 flex items-center gap-3 md:mt-4">
+            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl md:h-20 md:w-20">
               <img src={stall.image} alt={stall.name} className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-lg font-bold text-stone-800">{stall.name}</h1>
+              <h1 className="truncate text-lg font-bold text-stone-800 md:text-2xl">{stall.name}</h1>
               <div className="mt-1 flex items-center gap-3">
                 <span className="flex items-center gap-1 text-xs font-semibold text-stone-600">
                   <Star className="h-3.5 w-3.5 fill-warning-500 text-warning-500" />
@@ -75,8 +77,8 @@ export function MenuPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-4 pb-32 pt-4">
-        <div className="space-y-4">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-4 md:px-8 md:pb-24">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {filteredMenu.map((item) => (
             <MenuItemCard
               key={item.id}
@@ -90,10 +92,10 @@ export function MenuPage() {
 
       {/* Floating cart bar */}
       {cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-16 z-50 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+        <div className="fixed inset-x-0 bottom-16 z-50 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] md:bottom-6">
           <button
             onClick={openCart}
-            className="btn-press mx-auto flex w-full max-w-md items-center justify-between rounded-2xl bg-primary-600 px-5 py-4 text-white shadow-xl shadow-primary-600/30 hover:bg-primary-700"
+            className="btn-press mx-auto flex w-full max-w-md items-center justify-between rounded-2xl bg-primary-600 px-5 py-4 text-white shadow-xl shadow-primary-600/30 hover:bg-primary-700 md:max-w-lg"
           >
             <div className="flex items-center gap-3">
               <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
@@ -122,8 +124,8 @@ function MenuItemCard({
   onAdd: () => void;
 }) {
   return (
-    <div className="flex gap-4 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
-      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl">
+    <div className="flex gap-4 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60 md:p-4">
+      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl md:h-28 md:w-28">
         <img src={item.image} alt={item.name} loading="lazy" className="h-full w-full object-cover" />
         <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-stone-900/80 px-2 py-0.5 backdrop-blur">
           <Clock className="h-3 w-3 text-white" />
@@ -132,8 +134,8 @@ function MenuItemCard({
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between">
         <div>
-          <h3 className="text-sm font-bold leading-snug text-stone-800">{item.name}</h3>
-          <p className="mt-0.5 line-clamp-2 text-xs text-stone-500">{item.description}</p>
+          <h3 className="text-sm font-bold leading-snug text-stone-800 md:text-base">{item.name}</h3>
+          <p className="mt-0.5 line-clamp-2 text-xs text-stone-500 md:text-sm">{item.description}</p>
         </div>
         <div className="flex items-end justify-between">
           <span className="text-base font-extrabold text-primary-600">

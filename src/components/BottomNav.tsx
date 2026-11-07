@@ -34,7 +34,7 @@ export function BottomNav() {
   const activeScreen: Screen = screen === 'menu' ? 'home' : screen;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] pt-2 backdrop-blur-lg">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] pt-2 backdrop-blur-lg md:hidden">
       <div className="mx-auto flex max-w-md items-center justify-around px-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

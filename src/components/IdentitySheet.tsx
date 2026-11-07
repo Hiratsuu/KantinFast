@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Banknote, QrCode, User, X } from 'lucide-react';
-import { formatRupiah } from '@/lib/data';
+import { STALLS, formatRupiah } from '@/lib/data';
 import type { HistoryOrder, PaymentMethod, StallId } from '@/lib/types';
 import { useApp } from '@/store';
-import { supabase } from '@/lib/supabase';
+import { createOrder } from '@/lib/orders';
 
 export function IdentitySheet() {
   const {
@@ -20,14 +20,16 @@ export function IdentitySheet() {
     addHistory,
     setProfile,
     profile,
+    pickupOption,
+    setPickupOption,
+    orderNotes,
+    setOrderNotes,
   } = useApp();
 
   const [name, setName] = useState('');
   const [nim, setNim] = useState('');
   const [wa, setWa] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('cash');
-  const [pickup, setPickup] = useState<'now' | 'later'>('now');
-  const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,14 +44,7 @@ export function IdentitySheet() {
 
   if (!identityOpen) return null;
 
-  const stallName =
-    cartStallId === 'ayam-geprek'
-      ? 'Ayam Geprek Kampus'
-      : cartStallId === 'soto-nasgor'
-        ? 'Soto & Nasgor Mas Bro'
-        : cartStallId === 'kedai-kopi'
-          ? 'Kedai Kopi & Jus Segar'
-          : '';
+  const stallName = STALLS.find((stall) => stall.id === cartStallId)?.name ?? '';
 
   const handleSubmit = async () => {
     setError('');
@@ -72,8 +67,8 @@ export function IdentitySheet() {
         stall_id: cartStallId ?? '',
         stall_name: stallName,
         items: cart,
-        pickup_option: pickup,
-        notes: notes.trim() || null,
+        pickup_option: pickupOption,
+        notes: orderNotes.trim() || null,
         customer_name: name.trim(),
         customer_nim: nim.trim(),
         customer_wa: wa.trim() || null,
@@ -82,15 +77,8 @@ export function IdentitySheet() {
         status: 'received' as const,
       };
 
-      const { data, error: insertError } = await supabase
-        .from('orders')
-        .insert(orderData)
-        .select()
-        .single();
-
-      if (insertError) throw insertError;
-
-      const code = data?.queue_code ?? queueCode;
+      const created = await createOrder(orderData);
+      const code = created.queue_code;
       setLastOrderQueueCode(code);
 
       // Save profile so it auto-fills next time
@@ -98,16 +86,17 @@ export function IdentitySheet() {
 
       // Save to localStorage history
       const historyOrder: HistoryOrder = {
-        id: data?.id ?? crypto.randomUUID(),
+        id: created.id,
         queue_code: code,
         stall_id: (cartStallId ?? '') as StallId,
         stall_name: stallName,
         items: cart.map((i) => ({ ...i })),
-        pickup_option: pickup,
-        notes: notes.trim() || null,
+        pickup_option: pickupOption,
+        notes: orderNotes.trim() || null,
         total_amount: cartTotal,
         payment_method: payment,
-        created_at: new Date().toISOString(),
+        status: created.status,
+        created_at: created.created_at,
       };
       addHistory(historyOrder);
 
@@ -118,12 +107,10 @@ export function IdentitySheet() {
       setName('');
       setNim('');
       setWa('');
-      setNotes('');
       setPayment('cash');
-      setPickup('now');
 
       // Navigate to tracking
-      goToTracking();
+      goToTracking(code);
       showToast('Pesanan berhasil dibuat!', 'success');
     } catch (err) {
       setError('Gagal membuat pesanan. Coba lagi ya.');
@@ -134,7 +121,7 @@ export function IdentitySheet() {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col">
+    <div className="fixed inset-0 z-[60] flex flex-col md:items-center md:justify-center md:p-6">
       {/* Backdrop */}
       <div
         className="animate-fade-in absolute inset-0 bg-stone-900/50 backdrop-blur-sm"
@@ -142,9 +129,9 @@ export function IdentitySheet() {
       />
 
       {/* Sheet */}
-      <div className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl">
+      <div className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl md:mt-0 md:max-h-[85vh] md:w-full md:max-w-xl md:rounded-3xl">
         {/* Drag handle */}
-        <div className="flex justify-center pt-3">
+        <div className="flex justify-center pt-3 md:hidden">
           <div className="h-1.5 w-12 rounded-full bg-stone-300" />
         </div>
 
@@ -226,9 +213,9 @@ export function IdentitySheet() {
             <h3 className="mb-2.5 text-sm font-bold text-stone-800">Waktu Ambil</h3>
             <div className="grid grid-cols-2 gap-3">
               <button
-                onClick={() => setPickup('now')}
+                onClick={() => setPickupOption('now')}
                 className={`btn-press rounded-2xl border-2 p-3 text-center transition-colors ${
-                  pickup === 'now'
+                  pickupOption === 'now'
                     ? 'border-primary-500 bg-primary-50'
                     : 'border-stone-200 bg-white'
                 }`}
@@ -237,9 +224,9 @@ export function IdentitySheet() {
                 <span className="mt-0.5 block text-xs text-stone-500">± 10 mnt</span>
               </button>
               <button
-                onClick={() => setPickup('later')}
+                onClick={() => setPickupOption('later')}
                 className={`btn-press rounded-2xl border-2 p-3 text-center transition-colors ${
-                  pickup === 'later'
+                  pickupOption === 'later'
                     ? 'border-primary-500 bg-primary-50'
                     : 'border-stone-200 bg-white'
                 }`}
@@ -307,8 +294,8 @@ export function IdentitySheet() {
           <div className="mt-5">
             <h3 className="mb-2 text-sm font-bold text-stone-800">Catatan Pesanan (Opsional)</h3>
             <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
               rows={2}
               placeholder="Contoh: Geprek cabai 2, jangan terlalu asin"
               className="w-full resize-none rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"

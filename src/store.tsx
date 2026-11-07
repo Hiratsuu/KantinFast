@@ -7,13 +7,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { CartItem, HistoryOrder, MenuItem, Screen, StallId, StudentProfile } from '@/lib/types';
+import type {
+  CartItem,
+  HistoryOrder,
+  MenuItem,
+  OrderStatus,
+  PickupOption,
+  Screen,
+  StallId,
+  StudentProfile,
+} from '@/lib/types';
 import { STALLS } from '@/lib/data';
 
 interface Toast {
   id: number;
   message: string;
   type: 'success' | 'info';
+}
+
+interface PendingStallChange {
+  item: MenuItem;
+  stallId: StallId;
 }
 
 interface AppState {
@@ -23,17 +37,25 @@ interface AppState {
   cartOpen: boolean;
   identityOpen: boolean;
   cartStallId: StallId | null;
+  pickupOption: PickupOption;
+  orderNotes: string;
+  pendingStallChange: PendingStallChange | null;
   toasts: Toast[];
   lastOrderQueueCode: string | null;
+  trackingQueueCode: string | null;
   history: HistoryOrder[];
   profile: StudentProfile | null;
   goHome: () => void;
-  goToTracking: () => void;
+  goToTracking: (queueCode?: string) => void;
   goToHistory: () => void;
   goToProfile: () => void;
   setScreen: (s: Screen) => void;
   openStall: (id: StallId) => void;
   addToCart: (item: MenuItem, stallId: StallId) => void;
+  confirmStallChange: () => void;
+  cancelStallChange: () => void;
+  setPickupOption: (option: PickupOption) => void;
+  setOrderNotes: (notes: string) => void;
   removeFromCart: (menuId: string) => void;
   incrementQty: (menuId: string) => void;
   decrementQty: (menuId: string) => void;
@@ -48,19 +70,36 @@ interface AppState {
   showToast: (message: string, type?: 'success' | 'info') => void;
   setLastOrderQueueCode: (code: string) => void;
   addHistory: (order: HistoryOrder) => void;
+  updateHistoryStatus: (queueCode: string, status: OrderStatus) => void;
   setProfile: (p: StudentProfile | null) => void;
 }
 
 const HISTORY_KEY = 'kantinfast_history';
 const PROFILE_KEY = 'kantinfast_profile';
+const LAST_ORDER_KEY = 'kantinfast_last_order';
 
 function loadHistory(): HistoryOrder[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
     if (!raw) return [];
-    return JSON.parse(raw) as HistoryOrder[];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // Older records were saved before status existed; default to 'ready'
+    // and let the order store sync the real status on the history page.
+    return (parsed as HistoryOrder[]).map((order) => ({
+      ...order,
+      status: order.status ?? 'ready',
+    }));
   } catch {
     return [];
+  }
+}
+
+function loadLastOrderQueueCode(): string | null {
+  try {
+    return localStorage.getItem(LAST_ORDER_KEY);
+  } catch {
+    return null;
   }
 }
 
@@ -81,10 +120,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedStallId, setSelectedStallId] = useState<StallId | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartStallId, setCartStallId] = useState<StallId | null>(null);
+  const [pickupOption, setPickupOption] = useState<PickupOption>('now');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [pendingStallChange, setPendingStallChange] = useState<PendingStallChange | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [lastOrderQueueCode, setLastOrderQueueCode] = useState<string | null>(null);
+  const [lastOrderQueueCode, setLastOrderQueueCodeState] = useState<string | null>(() =>
+    loadLastOrderQueueCode(),
+  );
+  const [trackingQueueCode, setTrackingQueueCode] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryOrder[]>(() => loadHistory());
   const [profile, setProfileState] = useState<StudentProfile | null>(() => loadProfile());
 
@@ -121,7 +166,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
 
-  const goToTracking = useCallback(() => {
+  const goToTracking = useCallback((queueCode?: string) => {
+    if (queueCode) setTrackingQueueCode(queueCode);
     setScreenState('tracking');
     setCartOpen(false);
     setIdentityOpen(false);
@@ -156,20 +202,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 2500);
   }, []);
 
+  const addItemToCart = useCallback((item: MenuItem, stallId: StallId) => {
+    setCartStallId(stallId);
+    setCart((prev) => {
+      const existing = prev.find((c) => c.id === item.id);
+      if (existing) {
+        return prev.map((c) => (c.id === item.id ? { ...c, qty: c.qty + 1 } : c));
+      }
+      return [...prev, { ...item, qty: 1 }];
+    });
+  }, []);
+
   const addToCart = useCallback(
     (item: MenuItem, stallId: StallId) => {
-      setCartStallId(stallId);
-      setCart((prev) => {
-        const existing = prev.find((c) => c.id === item.id);
-        if (existing) {
-          return prev.map((c) => (c.id === item.id ? { ...c, qty: c.qty + 1 } : c));
-        }
-        return [...prev, { ...item, qty: 1 }];
-      });
+      if (cart.length > 0 && cartStallId && cartStallId !== stallId) {
+        setPendingStallChange({ item, stallId });
+        return;
+      }
+      addItemToCart(item, stallId);
       showToast(`${item.name} ditambahkan ke keranjang`, 'success');
     },
-    [showToast],
+    [addItemToCart, cart.length, cartStallId, showToast],
   );
+
+  const confirmStallChange = useCallback(() => {
+    if (!pendingStallChange) return;
+    const { item, stallId } = pendingStallChange;
+    setCart([{ ...item, qty: 1 }]);
+    setCartStallId(stallId);
+    setPickupOption('now');
+    setOrderNotes('');
+    setPendingStallChange(null);
+    const stall = STALLS.find((s) => s.id === stallId);
+    showToast(`Keranjang diganti ke ${stall?.name ?? 'stan baru'}`, 'success');
+  }, [pendingStallChange, showToast]);
+
+  const cancelStallChange = useCallback(() => {
+    setPendingStallChange(null);
+  }, []);
 
   const removeFromCart = useCallback((menuId: string) => {
     setCart((prev) => prev.filter((c) => c.id !== menuId));
@@ -192,12 +262,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearCart = useCallback(() => {
     setCart([]);
     setCartStallId(null);
+    setPickupOption('now');
+    setOrderNotes('');
   }, []);
 
   const reorder = useCallback(
     (order: HistoryOrder) => {
       setCartStallId(order.stall_id);
       setCart(order.items.map((i) => ({ ...i })));
+      setPickupOption('now');
+      setOrderNotes('');
       showToast(`Menu dari ${order.stall_name} dimasukkan ke keranjang!`, 'success');
       setCartOpen(true);
     },
@@ -212,8 +286,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const closeIdentity = useCallback(() => setIdentityOpen(false), []);
 
+  const setLastOrderQueueCode = useCallback((code: string) => {
+    setLastOrderQueueCodeState(code);
+    try {
+      localStorage.setItem(LAST_ORDER_KEY, code);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const addHistory = useCallback((order: HistoryOrder) => {
     setHistory((prev) => [order, ...prev]);
+  }, []);
+
+  const updateHistoryStatus = useCallback((queueCode: string, status: OrderStatus) => {
+    setHistory((prev) => {
+      let changed = false;
+      const next = prev.map((order) => {
+        if (order.queue_code !== queueCode || order.status === status) return order;
+        changed = true;
+        return { ...order, status };
+      });
+      return changed ? next : prev;
+    });
   }, []);
 
   const setProfile = useCallback((p: StudentProfile | null) => {
@@ -233,8 +328,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     cartOpen,
     identityOpen,
     cartStallId,
+    pickupOption,
+    orderNotes,
+    pendingStallChange,
     toasts,
     lastOrderQueueCode,
+    trackingQueueCode,
     history,
     profile,
     goHome,
@@ -244,6 +343,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setScreen,
     openStall,
     addToCart,
+    confirmStallChange,
+    cancelStallChange,
+    setPickupOption,
+    setOrderNotes,
     removeFromCart,
     incrementQty,
     decrementQty,
@@ -258,6 +361,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast,
     setLastOrderQueueCode,
     addHistory,
+    updateHistoryStatus,
     setProfile,
   };
 

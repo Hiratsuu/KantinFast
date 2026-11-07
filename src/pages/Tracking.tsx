@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Clock,
   Home,
+  Info,
   ListChecks,
   Package,
   Receipt,
@@ -11,25 +12,10 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/data';
-import type { CartItem, OrderStatus, PickupOption, PaymentMethod } from '@/lib/types';
+import type { Order, OrderStatus, StallId } from '@/lib/types';
 import { useApp } from '@/store';
-import { supabase } from '@/lib/supabase';
-
-interface TrackingOrder {
-  id: string;
-  queue_code: string;
-  stall_id: string;
-  stall_name: string;
-  items: CartItem[];
-  pickup_option: PickupOption;
-  notes: string | null;
-  customer_name: string;
-  customer_nim: string;
-  customer_wa: string | null;
-  payment_method: PaymentMethod;
-  total_amount: number;
-  status: OrderStatus;
-}
+import { getOrderByQueueCode, updateOrderStatus } from '@/lib/orders';
+import { isLocalMode } from '@/lib/supabase';
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof CheckCircle2 }[] = [
   { key: 'received', label: 'Pesanan Diterima', icon: Receipt },
@@ -44,42 +30,63 @@ function statusIndex(status: OrderStatus): number {
 }
 
 export function Tracking() {
-  const { lastOrderQueueCode, goHome, openStall, selectedStallId } = useApp();
-  const [order, setOrder] = useState<TrackingOrder | null>(null);
+  const {
+    lastOrderQueueCode,
+    trackingQueueCode,
+    goHome,
+    openStall,
+    selectedStallId,
+    updateHistoryStatus,
+  } = useApp();
+  const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrder = useCallback(async () => {
-    if (!lastOrderQueueCode) return;
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('queue_code', lastOrderQueueCode)
-      .maybeSingle();
-    if (!error && data) {
-      setOrder(data as TrackingOrder);
-    }
-    setLoading(false);
-  }, [lastOrderQueueCode]);
+  // The queue code to show: an explicitly viewed order (e.g. opened from
+  // history) wins, otherwise fall back to the last created order.
+  const activeQueueCode = trackingQueueCode ?? lastOrderQueueCode;
 
+  const fetchOrder = useCallback(async () => {
+    if (!activeQueueCode) {
+      setOrder(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const data = await getOrderByQueueCode(activeQueueCode);
+      setOrder(data);
+      if (data) updateHistoryStatus(data.queue_code, data.status);
+    } catch (err) {
+      console.error(err);
+      setOrder(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [activeQueueCode, updateHistoryStatus]);
+
+  // Muat dan refresh data saat halaman ini dibuka/aktif
   useEffect(() => {
     fetchOrder();
+    // Refresh ringan tiap 3 detik agar stepper sinkron dengan background timer di App.tsx
+    const syncInterval = setInterval(() => {
+      fetchOrder();
+    }, 3000);
+    return () => clearInterval(syncInterval);
   }, [fetchOrder]);
 
   const handleSimulate = async () => {
-    if (!order) return;
-    const nextStatus: OrderStatus =
-      order.status === 'received' ? 'cooking' : order.status === 'cooking' ? 'ready' : 'received';
-    const { error } = await supabase
-      .from('orders')
-      .update({ status: nextStatus })
-      .eq('queue_code', order.queue_code);
-    if (!error) {
+    if (!order || order.status === 'ready') return;
+    const nextStatus: OrderStatus = order.status === 'received' ? 'cooking' : 'ready';
+    try {
+      await updateOrderStatus(order.queue_code, nextStatus);
       setOrder({ ...order, status: nextStatus });
+      updateHistoryStatus(order.queue_code, nextStatus);
+    } catch (err) {
+      console.error(err);
     }
   };
 
-  if (loading) {
+  if (loading && !order) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50">
         <div className="flex flex-col items-center gap-3">
@@ -115,8 +122,8 @@ export function Tracking() {
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm">
-        <div className="mx-auto max-w-md px-4">
+      <header className="sticky top-0 z-40 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm md:top-16 md:pb-4 md:pt-4">
+        <div className="mx-auto w-full max-w-5xl px-4 md:px-8">
           <div className="flex items-center justify-between">
             <button
               onClick={goHome}
@@ -133,167 +140,195 @@ export function Tracking() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-4 pb-32 pt-5">
-        {/* Queue number card */}
-        <div
-          className={`relative overflow-hidden rounded-3xl p-6 text-center shadow-lg transition-colors ${
-            isReady ? 'bg-success-600' : 'bg-primary-600'
-          }`}
-        >
-          <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
-          <div className="absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-white/10" />
-          <div className="relative">
-            <p className="text-sm font-semibold uppercase tracking-wider text-white/80">
-              Nomor Antrean
-            </p>
-            <h1 className="mt-1 text-5xl font-extrabold tracking-tight text-white drop-shadow">
-              {order.queue_code}
-            </h1>
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-white" />
-              <span className="text-xs font-bold text-white">
-                {isReady ? 'Makanan sudah siap!' : 'Tunggu notifikasi ya'}
+      <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-5 md:px-8 md:pb-28">
+        <div className="mt-0 space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+          {/* Queue number card */}
+          <div
+            className={`relative overflow-hidden rounded-3xl p-6 text-center shadow-lg transition-colors ${
+              isReady ? 'bg-success-600' : 'bg-primary-600'
+            }`}
+          >
+            <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
+            <div className="absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-white/10" />
+            <div className="relative">
+              <p className="text-sm font-semibold uppercase tracking-wider text-white/80">
+                Nomor Antrean
+              </p>
+              <h1 className="mt-1 text-5xl font-extrabold tracking-tight text-white drop-shadow">
+                {order.queue_code}
+              </h1>
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
+                <Sparkles className="h-3.5 w-3.5 text-white" />
+                <span className="text-xs font-bold text-white">
+                  {isReady ? 'Makanan sudah siap diambil!' : 'Pesanan sedang diproses dapur'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Customer identity */}
+          <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
+            <h2 className="mb-3 text-sm font-bold text-stone-800">Identitas Pemesan</h2>
+            <div className="space-y-2.5">
+              <InfoRow label="Nama" value={order.customer_name} />
+              <InfoRow label="NIM" value={order.customer_nim} />
+              {order.customer_wa && <InfoRow label="WhatsApp" value={order.customer_wa} />}
+              <InfoRow label="Stan Tujuan" value={order.stall_name} />
+              <InfoRow
+                label="Waktu Ambil"
+                value={order.pickup_option === 'now' ? 'Ambil Sekarang (±10 mnt)' : '15 Menit Lagi'}
+              />
+              <InfoRow
+                label="Pembayaran"
+                value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS'}
+              />
+            </div>
+          </div>
+
+          {/* Order items */}
+          <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
+            <h2 className="mb-3 text-sm font-bold text-stone-800">Rincian Pesanan</h2>
+            <div className="space-y-2.5">
+              {order.items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="h-11 w-11 rounded-lg object-cover"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-stone-700">{item.name}</p>
+                      <p className="text-xs text-stone-400">
+                        {item.qty} x {formatRupiah(item.price)}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-bold text-stone-700">
+                    {formatRupiah(item.price * item.qty)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {order.notes && (
+              <div className="mt-3 rounded-xl bg-stone-50 px-3 py-2.5">
+                <p className="text-xs font-semibold text-stone-500">Catatan:</p>
+                <p className="mt-0.5 text-xs text-stone-600">{order.notes}</p>
+              </div>
+            )}
+            <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3">
+              <span className="text-sm font-medium text-stone-500">Total</span>
+              <span className="text-lg font-extrabold text-primary-600">
+                {formatRupiah(order.total_amount)}
               </span>
             </div>
           </div>
-        </div>
 
-        {/* Customer identity */}
-        <div className="mt-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
-          <h2 className="mb-3 text-sm font-bold text-stone-800">Identitas Pemesan</h2>
-          <div className="space-y-2.5">
-            <InfoRow label="Nama" value={order.customer_name} />
-            <InfoRow label="NIM" value={order.customer_nim} />
-            {order.customer_wa && <InfoRow label="WhatsApp" value={order.customer_wa} />}
-            <InfoRow label="Stan Tujuan" value={order.stall_name} />
-            <InfoRow
-              label="Waktu Ambil"
-              value={order.pickup_option === 'now' ? 'Ambil Sekarang (±10 mnt)' : '15 Menit Lagi'}
-            />
-            <InfoRow
-              label="Pembayaran"
-              value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS'}
-            />
-          </div>
-        </div>
-
-        {/* Order items */}
-        <div className="mt-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
-          <h2 className="mb-3 text-sm font-bold text-stone-800">Rincian Pesanan</h2>
-          <div className="space-y-2.5">
-            {order.items.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="h-11 w-11 rounded-lg object-cover"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-stone-700">{item.name}</p>
-                    <p className="text-xs text-stone-400">
-                      {item.qty} x {formatRupiah(item.price)}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-sm font-bold text-stone-700">
-                  {formatRupiah(item.price * item.qty)}
-                </span>
-              </div>
-            ))}
-          </div>
-          {order.notes && (
-            <div className="mt-3 rounded-xl bg-stone-50 px-3 py-2.5">
-              <p className="text-xs font-semibold text-stone-500">Catatan:</p>
-              <p className="mt-0.5 text-xs text-stone-600">{order.notes}</p>
-            </div>
-          )}
-          <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3">
-            <span className="text-sm font-medium text-stone-500">Total</span>
-            <span className="text-lg font-extrabold text-primary-600">
-              {formatRupiah(order.total_amount)}
-            </span>
-          </div>
-        </div>
-
-        {/* Progress tracker */}
-        <div className="mt-4 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
-          <h2 className="mb-4 text-sm font-bold text-stone-800">Status Pesanan</h2>
-          <div className="relative">
-            {/* Progress line */}
-            <div className="absolute left-5 top-5 h-0.5 w-[calc(100%-2.5rem)] bg-stone-200" />
-            <div
-              className="absolute left-5 top-5 h-0.5 bg-primary-500 transition-all duration-700"
-              style={{ width: `calc((100% - 2.5rem) * ${currentStep / 2})` }}
-            />
-            {/* Steps */}
-            <div className="relative flex justify-between">
-              {STEPS.map((step, i) => {
-                const Icon = step.icon;
-                const isDone = i < currentStep;
-                const isCurrent = i === currentStep;
-                return (
-                  <div key={step.key} className="flex flex-col items-center gap-2">
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-                        isDone
-                          ? 'border-primary-500 bg-primary-500 text-white'
-                          : isCurrent
-                            ? `border-primary-500 ${isReady ? 'bg-success-500' : 'bg-primary-500'} text-white ${!isReady ? 'animate-pulse-soft' : ''}`
-                            : 'border-stone-200 bg-white text-stone-400'
-                      }`}
-                    >
-                      {isDone ? (
-                        <CheckCircle2 className="h-5 w-5" />
-                      ) : (
-                        <Icon className="h-5 w-5" />
-                      )}
+          {/* Progress tracker */}
+          <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
+            <h2 className="mb-4 text-sm font-bold text-stone-800">Status Pesanan Real-Time</h2>
+            <div className="relative">
+              {/* Progress line */}
+              <div className="absolute left-5 top-5 h-0.5 w-[calc(100%-2.5rem)] bg-stone-200" />
+              <div
+                className="absolute left-5 top-5 h-0.5 bg-primary-500 transition-all duration-700"
+                style={{ width: `calc((100% - 2.5rem) * ${currentStep / 2})` }}
+              />
+              {/* Steps */}
+              <div className="relative flex justify-between">
+                {STEPS.map((step, i) => {
+                  const Icon = step.icon;
+                  const isDone = i < currentStep;
+                  const isCurrent = i === currentStep;
+                  return (
+                    <div key={step.key} className="flex flex-col items-center gap-2">
+                      <div
+                        className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-300 ${
+                          isDone
+                            ? 'border-primary-500 bg-primary-500 text-white'
+                            : isCurrent
+                              ? `border-primary-500 ${isReady ? 'bg-success-500' : 'bg-primary-500'} text-white ${!isReady ? 'animate-pulse-soft' : ''}`
+                              : 'border-stone-200 bg-white text-stone-400'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="h-5 w-5" />
+                        ) : (
+                          <Icon className="h-5 w-5" />
+                        )}
+                      </div>
+                      <span
+                        className={`text-center text-[11px] font-semibold leading-tight ${
+                          isCurrent ? 'text-primary-600' : isDone ? 'text-stone-600' : 'text-stone-400'
+                        }`}
+                      >
+                        {step.label}
+                      </span>
                     </div>
-                    <span
-                      className={`text-center text-[11px] font-semibold leading-tight ${
-                        isCurrent ? 'text-primary-600' : isDone ? 'text-stone-600' : 'text-stone-400'
-                      }`}
-                    >
-                      {step.label}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+            </div>
+
+            {isReady && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3">
+                <Package className="h-5 w-5 shrink-0 text-success-600" />
+                <p className="text-sm font-bold text-success-700">
+                  Makanan siap diambil! Datangi stan dan tunjukkan nomor antreanmu.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Panduan Pengambilan */}
+          <div className="rounded-3xl bg-amber-50/70 p-5 ring-1 ring-amber-200/60">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                <Package className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-stone-800">Petunjuk Pengambilan</h3>
+                <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                  1. Pantau status hingga berubah menjadi <span className="font-bold text-success-600">"Siap Diambil!"</span>.<br />
+                  2. Langsung datangi stan <strong>{order.stall_name}</strong>.<br />
+                  3. Tunjukkan nomor antrean <strong>{order.queue_code}</strong> ke penjual untuk mengambil makananmu.
+                </p>
+              </div>
             </div>
           </div>
 
-          {isReady && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3">
-              <Package className="h-5 w-5 shrink-0 text-success-600" />
-              <p className="text-sm font-bold text-success-700">
-                Makanan siap diambil! Datang ke stan dan tunjukkan nomor antreanmu.
-              </p>
+          {/* Mode Demo */}
+          <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-5">
+            <div className="mb-2 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-stone-400" />
+              <p className="text-xs font-semibold text-stone-400">Mode Demo</p>
             </div>
-          )}
-        </div>
-
-        {/* Simulate button */}
-        <div className="mt-4 rounded-3xl border-2 border-dashed border-stone-300 bg-white p-5">
-          <div className="mb-2 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-stone-400" />
-            <p className="text-xs font-semibold text-stone-400">Mode Demo</p>
+            <p className="mb-3 text-sm text-stone-500">
+              Gunakan tombol di bawah untuk mengubah status pesanan ini secara manual.
+            </p>
+            {isLocalMode && (
+              <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+                <p className="text-xs font-medium text-accent-700">
+                  Supabase belum dikonfigurasi. Pesanan disimpan di localStorage perangkat ini.
+                </p>
+              </div>
+            )}
+            <button
+              onClick={handleSimulate}
+              disabled={isReady}
+              className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-800 py-3 text-sm font-bold text-white hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isReady ? 'Pesanan Sudah Siap' : 'Simulasikan Status Berubah'}
+              {!isReady && <ChevronRight className="h-4 w-4" />}
+            </button>
           </div>
-          <p className="mb-3 text-sm text-stone-500">
-            Tombol di bawah untuk simulasi perubahan status pesanan (demo/testing).
-          </p>
-          <button
-            onClick={handleSimulate}
-            className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-800 py-3 text-sm font-bold text-white hover:bg-stone-900"
-          >
-            Simulasikan Status Berubah
-            <ChevronRight className="h-4 w-4" />
-          </button>
         </div>
       </main>
 
       {/* Bottom action */}
-      <div className="fixed inset-x-0 bottom-0 z-50 bg-gradient-to-t from-stone-50 via-stone-50 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-6">
-        <div className="mx-auto flex max-w-md gap-3">
+      <div className="fixed inset-x-0 bottom-0 z-50 bg-gradient-to-t from-stone-50 via-stone-50 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-6 md:pb-6">
+        <div className="mx-auto flex max-w-md gap-3 md:max-w-3xl">
           <button
             onClick={goHome}
             className="btn-press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-700 shadow-md ring-1 ring-stone-200/60 hover:bg-stone-50"
@@ -303,7 +338,9 @@ export function Tracking() {
           </button>
           <button
             onClick={() => {
-              if (selectedStallId) {
+              if (order.stall_id) {
+                openStall(order.stall_id as StallId);
+              } else if (selectedStallId) {
                 openStall(selectedStallId);
               } else {
                 goHome();

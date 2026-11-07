@@ -39,13 +39,13 @@ export function ProfilePage() {
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm">
-        <div className="mx-auto max-w-md px-5">
+      <header className="sticky top-0 z-30 bg-white pb-3 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] shadow-sm md:top-16 md:pb-4 md:pt-4">
+        <div className="mx-auto w-full max-w-3xl px-5 md:px-8">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50">
               <User className="h-4.5 w-4.5 text-primary-600" />
             </div>
-            <h1 className="text-lg font-bold text-stone-800">Profil Mahasiswa</h1>
+            <h1 className="text-lg font-bold text-stone-800 md:text-xl">Profil Mahasiswa</h1>
           </div>
           <p className="mt-0.5 text-xs text-stone-400">
             Data tersimpan di perangkat ini
@@ -53,9 +53,9 @@ export function ProfilePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-5 pb-28 pt-4">
+      <main className="mx-auto w-full max-w-3xl px-5 pb-28 pt-4 md:px-8 md:pb-16">
         {profile && !editing ? (
-          <>
+          <div className="grid gap-4 md:grid-cols-[1.4fr_1fr] md:items-start">
             {/* Profile card */}
             <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200/60">
               <div className="flex flex-col items-center text-center">
@@ -76,7 +76,7 @@ export function ProfilePage() {
             </div>
 
             {/* Actions */}
-            <div className="mt-4 space-y-2.5">
+            <div className="space-y-2.5">
               <button
                 onClick={() => setEditing(true)}
                 className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700"
@@ -92,10 +92,10 @@ export function ProfilePage() {
                 Ganti Akun
               </button>
             </div>
-          </>
+          </div>
         ) : (
           /* Edit form */
-          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200/60">
+          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200/60 md:mx-auto md:max-w-xl">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-base font-bold text-stone-800">
                 {profile ? 'Edit Profil' : 'Lengkapi Identitas'}

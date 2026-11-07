@@ -55,6 +55,7 @@ export interface HistoryOrder {
   notes: string | null;
   total_amount: number;
   payment_method: PaymentMethod;
+  status: OrderStatus;
   created_at: string;
 }
 
