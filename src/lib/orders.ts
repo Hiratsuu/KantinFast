@@ -1,6 +1,9 @@
 import type { Order, OrderStatus } from '@/lib/types';
-import { supabase } from '@/lib/supabase';
 
+/**
+ * Penyimpanan pesanan 100% lokal (localStorage).
+ * Tidak ada backend/database: seluruh data demo hidup di perangkat pengguna.
+ */
 const ORDERS_KEY = 'kantinfast_orders';
 
 export type NewOrder = Omit<Order, 'id' | 'created_at'>;
@@ -31,13 +34,23 @@ function createLocalId(): string {
   return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export async function createOrder(input: NewOrder): Promise<Order> {
-  if (supabase) {
-    const { data, error } = await supabase.from('orders').insert(input).select().single();
-    if (error) throw error;
-    return data as Order;
+/**
+ * Membuat kode antrean yang belum pernah dipakai (KF-100 sampai KF-999).
+ * Dengan begitu dua pesanan tidak mungkin berbagi kode yang sama.
+ */
+export function generateQueueCode(): string {
+  const used = new Set(readLocalOrders().map((order) => order.queue_code));
+
+  for (let number = 100; number <= 999; number += 1) {
+    const code = `KF-${number}`;
+    if (!used.has(code)) return code;
   }
 
+  // Cadangan jika 900 kode sudah terpakai: gunakan stempel waktu unik.
+  return `KF-${Date.now().toString(36).toUpperCase()}`;
+}
+
+export async function createOrder(input: NewOrder): Promise<Order> {
   const order: Order = {
     ...input,
     id: createLocalId(),
@@ -48,30 +61,11 @@ export async function createOrder(input: NewOrder): Promise<Order> {
 }
 
 export async function getOrderByQueueCode(queueCode: string): Promise<Order | null> {
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('queue_code', queueCode)
-      .maybeSingle();
-    if (error) throw error;
-    return (data as Order | null) ?? null;
-  }
-
   return readLocalOrders().find((order) => order.queue_code === queueCode) ?? null;
 }
 
 export async function getOrdersByQueueCodes(queueCodes: string[]): Promise<Order[]> {
   if (queueCodes.length === 0) return [];
-
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .in('queue_code', queueCodes);
-    if (error) throw error;
-    return (data ?? []) as Order[];
-  }
 
   const wanted = new Set(queueCodes);
   return readLocalOrders().filter((order) => wanted.has(order.queue_code));
@@ -81,20 +75,6 @@ export async function getOrderStatuses(
   queueCodes: string[],
 ): Promise<Record<string, OrderStatus>> {
   if (queueCodes.length === 0) return {};
-
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('queue_code, status')
-      .in('queue_code', queueCodes);
-    if (error) throw error;
-    return ((data ?? []) as Array<{ queue_code: string; status: OrderStatus }>).reduce<
-      Record<string, OrderStatus>
-    >((acc, row) => {
-      acc[row.queue_code] = row.status;
-      return acc;
-    }, {});
-  }
 
   const wanted = new Set(queueCodes);
   return readLocalOrders()
@@ -106,15 +86,6 @@ export async function getOrderStatuses(
 }
 
 export async function updateOrderStatus(queueCode: string, status: OrderStatus): Promise<void> {
-  if (supabase) {
-    const { error } = await supabase
-      .from('orders')
-      .update({ status })
-      .eq('queue_code', queueCode);
-    if (error) throw error;
-    return;
-  }
-
   const orders = readLocalOrders().map((order) =>
     order.queue_code === queueCode ? { ...order, status } : order,
   );

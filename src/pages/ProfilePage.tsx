@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { AlertCircle, BadgeCheck, GraduationCap, Phone, RotateCcw, User, X } from 'lucide-react';
-import { useApp } from '@/store';
+import {
+  AlertCircle,
+  BadgeCheck,
+  GraduationCap,
+  LogOut,
+  Phone,
+  RotateCcw,
+  User,
+  X,
+} from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useApp } from '@/store-context';
 
 export function ProfilePage() {
-  const { profile, setProfile, goHome, showToast } = useApp();
+  const { profile, setProfile, goHome, showToast, logout, resetDemoData } = useApp();
   const [editing, setEditing] = useState(!profile);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [name, setName] = useState(profile?.name ?? '');
   const [nim, setNim] = useState(profile?.nim ?? '');
   const [wa, setWa] = useState(profile?.wa ?? '');
@@ -16,13 +28,16 @@ export function ProfilePage() {
     showToast('Profil berhasil disimpan!', 'success');
   };
 
-  const handleGantiAkun = () => {
-    setProfile(null);
-    setName('');
-    setNim('');
-    setWa('');
-    setEditing(true);
-    showToast('Silakan masukkan identitas baru', 'info');
+  const handleLogout = () => {
+    setConfirmLogout(false);
+    logout();
+    showToast('Kamu sudah keluar dari akun', 'info');
+  };
+
+  const handleReset = () => {
+    setConfirmReset(false);
+    resetDemoData();
+    showToast('Data demo berhasil direset. Akun demo sudah dibuat ulang.', 'info');
   };
 
   const handleCancelEdit = () => {
@@ -43,11 +58,11 @@ export function ProfilePage() {
         <div className="mx-auto w-full max-w-3xl px-5 md:px-8">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50">
-              <User className="h-4.5 w-4.5 text-primary-600" />
+              <User className="h-[18px] w-[18px] text-primary-700" />
             </div>
             <h1 className="text-lg font-bold text-stone-800 md:text-xl">Profil Mahasiswa</h1>
           </div>
-          <p className="mt-0.5 text-xs text-stone-400">
+          <p className="mt-0.5 text-xs text-stone-500">
             Data tersimpan di perangkat ini
           </p>
         </div>
@@ -79,18 +94,52 @@ export function ProfilePage() {
             <div className="space-y-2.5">
               <button
                 onClick={() => setEditing(true)}
-                className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700"
+                className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-700 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-800"
               >
                 <User className="h-4 w-4" />
                 Edit Profil
               </button>
+
+              {confirmLogout ? (
+                <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-stone-200/60">
+                  <p className="text-center text-xs font-semibold text-stone-600">
+                    Yakin ingin keluar dari akun ini?
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      onClick={() => setConfirmLogout(false)}
+                      className="btn-press flex-1 rounded-xl bg-stone-100 py-2.5 text-sm font-semibold text-stone-600 hover:bg-stone-200"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      onClick={handleLogout}
+                      className="btn-press flex-1 rounded-xl bg-error-600 py-2.5 text-sm font-bold text-white hover:bg-error-700"
+                    >
+                      Ya, Keluar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmLogout(true)}
+                  className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-600 shadow-sm ring-1 ring-stone-200/60 hover:bg-stone-50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Keluar
+                </button>
+              )}
+
               <button
-                onClick={handleGantiAkun}
+                onClick={() => setConfirmReset(true)}
                 className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-600 shadow-sm ring-1 ring-stone-200/60 hover:bg-stone-50"
               >
                 <RotateCcw className="h-4 w-4" />
-                Ganti Akun
+                Reset Data Demo
               </button>
+              <p className="px-2 text-center text-[11px] leading-relaxed text-stone-500">
+                Menghapus semua akun, riwayat, dan pesanan di perangkat ini.
+              </p>
             </div>
           </div>
         ) : (
@@ -102,6 +151,7 @@ export function ProfilePage() {
               </h2>
               <button
                 onClick={handleCancelEdit}
+                aria-label="Tutup form profil"
                 className="btn-press flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-stone-500 hover:bg-stone-200"
               >
                 <X className="h-5 w-5" />
@@ -119,38 +169,59 @@ export function ProfilePage() {
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-stone-700">
+                <label
+                  htmlFor="profile-name"
+                  className="mb-1.5 block text-sm font-semibold text-stone-700"
+                >
                   Nama Lengkap / Panggilan <span className="text-error-500">*</span>
                 </label>
                 <input
+                  id="profile-name"
+                  name="name"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Budi Santoso"
-                  className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-stone-700">
-                  NIM Mahasiswa <span className="text-error-500">*</span>
+                <label
+                  htmlFor="profile-nim"
+                  className="mb-1.5 block text-sm font-semibold text-stone-700"
+                >
+                  NIM Mahasiswa <span className="font-normal text-stone-500">(dipakai untuk login)</span>
                 </label>
                 <input
+                  id="profile-nim"
+                  name="nim"
+                  autoComplete="off"
                   value={nim}
-                  onChange={(e) => setNim(e.target.value)}
-                  placeholder="Contoh: 2310512001"
+                  readOnly
                   inputMode="numeric"
-                  className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  className="w-full cursor-not-allowed rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-500 focus:outline-none"
                 />
+                <p className="mt-1 text-xs text-stone-500">
+                  NIM tidak bisa diubah karena menjadi identitas akunmu.
+                </p>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-stone-700">
-                  No. WhatsApp <span className="text-stone-400 font-normal">(Opsional)</span>
+                <label
+                  htmlFor="profile-wa"
+                  className="mb-1.5 block text-sm font-semibold text-stone-700"
+                >
+                  No. WhatsApp <span className="text-stone-500 font-normal">(Opsional)</span>
                 </label>
                 <input
+                  id="profile-wa"
+                  name="wa"
+                  type="tel"
+                  autoComplete="tel"
                   value={wa}
                   onChange={(e) => setWa(e.target.value)}
                   placeholder="Contoh: 081234567890"
                   inputMode="tel"
-                  className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
                 />
               </div>
             </div>
@@ -158,7 +229,7 @@ export function ProfilePage() {
             <button
               onClick={handleSave}
               disabled={!name.trim() || !nim.trim()}
-              className="btn-press mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-press mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-700 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Simpan Profil
             </button>
@@ -171,6 +242,22 @@ export function ProfilePage() {
           </div>
         )}
       </main>
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Reset semua data demo?"
+        description={
+          <>
+            Semua akun, riwayat pesanan, dan data pesanan di perangkat ini akan dihapus.
+            Akun demo akan dibuat ulang otomatis setelah halaman login terbuka.
+          </>
+        }
+        confirmLabel="Ya, reset data"
+        cancelLabel="Batal"
+        tone="danger"
+        onConfirm={handleReset}
+        onCancel={() => setConfirmReset(false)}
+      />
     </div>
   );
 }
@@ -187,10 +274,10 @@ function InfoRow({
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-stone-50 px-4 py-3">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-100">
-        <Icon className="h-4.5 w-4.5 text-primary-600" />
+        <Icon className="h-[18px] w-[18px] text-primary-700" />
       </div>
       <div>
-        <p className="text-xs font-medium text-stone-400">{label}</p>
+        <p className="text-xs font-medium text-stone-500">{label}</p>
         <p className="text-sm font-bold text-stone-700">{value}</p>
       </div>
     </div>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Banknote, QrCode, User, X } from 'lucide-react';
 import { STALLS, formatRupiah } from '@/lib/data';
 import type { HistoryOrder, PaymentMethod, StallId } from '@/lib/types';
-import { useApp } from '@/store';
-import { createOrder } from '@/lib/orders';
+import { useApp } from '@/store-context';
+import { createOrder, generateQueueCode } from '@/lib/orders';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 export function IdentitySheet() {
   const {
@@ -32,6 +33,9 @@ export function IdentitySheet() {
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(sheetRef, identityOpen);
 
   // Prefill from saved profile
   useEffect(() => {
@@ -59,8 +63,8 @@ export function IdentitySheet() {
 
     setSubmitting(true);
     try {
-      // Generate queue code
-      const queueCode = `KF-${Math.floor(100 + Math.random() * 900)}`;
+      // Generate a queue code that is not used by any existing order.
+      const queueCode = generateQueueCode();
 
       const orderData = {
         queue_code: queueCode,
@@ -129,7 +133,14 @@ export function IdentitySheet() {
       />
 
       {/* Sheet */}
-      <div className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl md:mt-0 md:max-h-[85vh] md:w-full md:max-w-xl md:rounded-3xl">
+      <div
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="identity-sheet-title"
+        tabIndex={-1}
+        className="animate-slide-up relative mt-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-stone-50 shadow-2xl focus:outline-none md:mt-0 md:max-h-[85vh] md:w-full md:max-w-xl md:rounded-3xl"
+      >
         {/* Drag handle */}
         <div className="flex justify-center pt-3 md:hidden">
           <div className="h-1.5 w-12 rounded-full bg-stone-300" />
@@ -138,11 +149,14 @@ export function IdentitySheet() {
         {/* Header */}
         <div className="flex items-center justify-between px-5 pb-3 pt-2">
           <div className="flex items-center gap-2">
-            <User className="h-5 w-5 text-primary-600" />
-            <h2 className="text-lg font-bold text-stone-800">Identitas Pemesan</h2>
+            <User className="h-5 w-5 text-primary-700" />
+            <h2 id="identity-sheet-title" className="text-lg font-bold text-stone-800">
+              Identitas Pemesan
+            </h2>
           </div>
           <button
             onClick={closeIdentity}
+            aria-label="Tutup form identitas"
             className="btn-press flex h-9 w-9 items-center justify-center rounded-full bg-stone-200 text-stone-600 hover:bg-stone-300"
           >
             <X className="h-5 w-5" />
@@ -162,26 +176,38 @@ export function IdentitySheet() {
           <div className="space-y-4">
             {/* Nama */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-stone-700">
+              <label
+                htmlFor="identity-name"
+                className="mb-1.5 block text-sm font-semibold text-stone-700"
+              >
                 Nama Lengkap / Panggilan <span className="text-error-500">*</span>
               </label>
               <input
+                id="identity-name"
+                name="name"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
                   setError('');
                 }}
                 placeholder="Contoh: Budi Santoso"
-                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>
 
             {/* NIM */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-stone-700">
+              <label
+                htmlFor="identity-nim"
+                className="mb-1.5 block text-sm font-semibold text-stone-700"
+              >
                 NIM Mahasiswa <span className="text-error-500">*</span>
               </label>
               <input
+                id="identity-nim"
+                name="nim"
+                autoComplete="off"
                 value={nim}
                 onChange={(e) => {
                   setNim(e.target.value);
@@ -189,21 +215,28 @@ export function IdentitySheet() {
                 }}
                 placeholder="Contoh: 2310512001"
                 inputMode="numeric"
-                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>
 
             {/* WhatsApp */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-stone-700">
-                No. WhatsApp <span className="text-stone-400 font-normal">(Opsional)</span>
+              <label
+                htmlFor="identity-wa"
+                className="mb-1.5 block text-sm font-semibold text-stone-700"
+              >
+                No. WhatsApp <span className="text-stone-500 font-normal">(Opsional)</span>
               </label>
               <input
+                id="identity-wa"
+                name="wa"
+                type="tel"
+                autoComplete="tel"
                 value={wa}
                 onChange={(e) => setWa(e.target.value)}
                 placeholder="Contoh: 081234567890"
                 inputMode="tel"
-                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>
           </div>
@@ -250,7 +283,7 @@ export function IdentitySheet() {
                 }`}
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-100">
-                  <Banknote className="h-5 w-5 text-success-600" />
+                  <Banknote className="h-5 w-5 text-success-700" />
                 </div>
                 <div className="text-left">
                   <p className="text-sm font-bold text-stone-800">Bayar di Tempat (Tunai)</p>
@@ -296,16 +329,20 @@ export function IdentitySheet() {
             <textarea
               value={orderNotes}
               onChange={(e) => setOrderNotes(e.target.value)}
+              aria-label="Catatan pesanan"
               rows={2}
               placeholder="Contoh: Geprek cabai 2, jangan terlalu asin"
-              className="w-full resize-none rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className="w-full resize-none rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
             />
           </div>
         </div>
 
         {/* Error */}
         {error && (
-          <div className="mx-5 mb-3 flex items-center gap-2 rounded-xl bg-error-50 px-4 py-3">
+          <div
+            role="alert"
+            className="mx-5 mb-3 flex items-center gap-2 rounded-xl bg-error-50 px-4 py-3"
+          >
             <AlertCircle className="h-5 w-5 shrink-0 text-error-500" />
             <p className="text-sm font-medium text-error-700">{error}</p>
           </div>
@@ -324,7 +361,7 @@ export function IdentitySheet() {
           <button
             onClick={handleSubmit}
             disabled={submitting}
-            className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-600 py-4 text-base font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700 disabled:opacity-60"
+            className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-700 py-4 text-base font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-800 disabled:opacity-60"
           >
             {submitting ? 'Memproses...' : 'Konfirmasi Pesanan'}
           </button>

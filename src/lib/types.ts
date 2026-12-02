@@ -1,4 +1,12 @@
-export type StallId = 'ayam-geprek' | 'soto-nasgor' | 'kedai-kopi';
+export type StallId =
+  | 'ayam-geprek'
+  | 'soto-nasgor'
+  | 'kedai-kopi'
+  | 'mie-bakso'
+  | 'nasi-bowl'
+  | 'dimsum-sushi'
+  | 'kopi-dessert'
+  | 'burger-pizza';
 
 export interface Stall {
   id: StallId;

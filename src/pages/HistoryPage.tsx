@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -12,7 +12,8 @@ import {
 import { formatRupiah } from '@/lib/data';
 import type { HistoryOrder, OrderStatus } from '@/lib/types';
 import { getOrderStatuses } from '@/lib/orders';
-import { useApp } from '@/store';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useApp } from '@/store-context';
 
 const STATUS_META: Record<
   OrderStatus,
@@ -28,18 +29,35 @@ const STATUS_META: Record<
     label: 'Sedang Dimasak',
     icon: UtensilsCrossed,
     badgeClass: 'bg-primary-50',
-    textClass: 'text-primary-600',
+    textClass: 'text-primary-700',
   },
   ready: {
     label: 'Siap Diambil',
     icon: CheckCircle2,
     badgeClass: 'bg-success-50',
-    textClass: 'text-success-600',
+    textClass: 'text-success-700',
   },
 };
 
 export function HistoryPage() {
-  const { history, goHome, reorder, goToTracking, updateHistoryStatus } = useApp();
+  const { history, cart, cartCount, goHome, reorder, goToTracking, updateHistoryStatus } = useApp();
+  const [pendingReorder, setPendingReorder] = useState<HistoryOrder | null>(null);
+
+  const handleReorder = (order: HistoryOrder) => {
+    // Kalau keranjang masih kosong, langsung masukkan. Kalau sudah ada isinya,
+    // minta konfirmasi dulu agar pesanan lama tidak tertimpa tanpa sadar.
+    if (cart.length === 0) {
+      reorder(order);
+      return;
+    }
+    setPendingReorder(order);
+  };
+
+  const confirmReorder = () => {
+    const order = pendingReorder;
+    setPendingReorder(null);
+    if (order) reorder(order);
+  };
 
   const sortedHistory = useMemo(() => {
     return [...history].sort(
@@ -75,7 +93,7 @@ export function HistoryPage() {
             <HistoryIcon />
             <h1 className="text-lg font-bold text-stone-800 md:text-xl">Riwayat Pesanan</h1>
           </div>
-          <p className="mt-0.5 text-xs text-stone-400">
+          <p className="mt-0.5 text-xs text-stone-500">
             {history.length > 0 ? `${history.length} pesanan tersimpan` : 'Belum ada pesanan'}
           </p>
         </div>
@@ -90,13 +108,31 @@ export function HistoryPage() {
               <OrderCard
                 key={order.id}
                 order={order}
-                onReorder={() => reorder(order)}
+                onReorder={() => handleReorder(order)}
                 onViewStatus={() => goToTracking(order.queue_code)}
               />
             ))}
           </div>
         )}
       </main>
+
+      <ConfirmDialog
+        open={pendingReorder !== null}
+        title="Ganti isi keranjang?"
+        description={
+          <>
+            Keranjangmu masih berisi <strong className="font-bold text-stone-700">{cartCount} item</strong>.
+            Pesan lagi dari{' '}
+            <strong className="font-bold text-stone-700">{pendingReorder?.stall_name}</strong> akan
+            mengganti seluruh isi keranjang saat ini.
+          </>
+        }
+        confirmLabel="Ya, ganti keranjang"
+        cancelLabel="Batal"
+        tone="warning"
+        onConfirm={confirmReorder}
+        onCancel={() => setPendingReorder(null)}
+      />
     </div>
   );
 }
@@ -104,7 +140,7 @@ export function HistoryPage() {
 function HistoryIcon() {
   return (
     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50">
-      <Receipt className="h-4.5 w-4.5 text-primary-600" />
+      <Receipt className="h-[18px] w-[18px] text-primary-700" />
     </div>
   );
 }
@@ -116,10 +152,10 @@ function EmptyState({ onGoHome }: { onGoHome: () => void }) {
         <UtensilsCrossed className="h-9 w-9 text-primary-300" />
       </div>
       <p className="text-base font-bold text-stone-700">Belum ada riwayat pesanan</p>
-      <p className="mt-1.5 text-sm text-stone-400">Yuk jajan dulu!</p>
+      <p className="mt-1.5 text-sm text-stone-500">Yuk jajan dulu!</p>
       <button
         onClick={onGoHome}
-        className="btn-press mt-6 flex items-center gap-1.5 rounded-full bg-primary-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700"
+        className="btn-press mt-6 flex items-center gap-1.5 rounded-full bg-primary-700 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-800"
       >
         <UtensilsCrossed className="h-4 w-4" />
         Mulai Pesan
@@ -188,15 +224,15 @@ function OrderCard({
               />
               <div className="pr-1">
                 <p className="max-w-[140px] truncate text-xs font-semibold text-stone-700">{item.name}</p>
-                <p className="text-[11px] text-stone-400">{item.qty}x {formatRupiah(item.price)}</p>
+                <p className="text-[11px] text-stone-500">{item.qty}x {formatRupiah(item.price)}</p>
               </div>
             </div>
           ))}
         </div>
 
         <div className="mt-3 flex items-center justify-between">
-          <span className="text-xs text-stone-400">{itemCount} item · #{order.queue_code}</span>
-          <span className="text-base font-extrabold text-primary-600">
+          <span className="text-xs text-stone-500">{itemCount} item · #{order.queue_code}</span>
+          <span className="text-base font-extrabold text-primary-700">
             {formatRupiah(order.total_amount)}
           </span>
         </div>
@@ -213,7 +249,7 @@ function OrderCard({
         </button>
         <button
           onClick={onReorder}
-          className="btn-press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary-600 py-2.5 text-sm font-bold text-white shadow-sm shadow-primary-600/20 hover:bg-primary-700"
+          className="btn-press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary-700 py-2.5 text-sm font-bold text-white shadow-sm shadow-primary-600/20 hover:bg-primary-800"
         >
           <RotateCcw className="h-4 w-4" />
           Pesan Lagi

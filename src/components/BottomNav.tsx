@@ -1,6 +1,6 @@
 import { History, Home, User } from 'lucide-react';
 import type { Screen } from '@/lib/types';
-import { useApp } from '@/store';
+import { useApp } from '@/store-context';
 
 interface NavItem {
   key: Screen;
@@ -15,15 +15,11 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function BottomNav() {
-  const { screen, goHome, goToHistory, goToProfile, openStall, selectedStallId } = useApp();
+  const { screen, goHome, goToHistory, goToProfile } = useApp();
 
   const handleNav = (key: Screen) => {
     if (key === 'home') {
-      if (selectedStallId && screen === 'menu') {
-        openStall(selectedStallId);
-      } else {
-        goHome();
-      }
+      goHome();
     } else if (key === 'history') {
       goToHistory();
     } else if (key === 'profile') {
@@ -48,15 +44,15 @@ export function BottomNav() {
               <div
                 className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${
                   isActive
-                    ? 'bg-primary-100 text-primary-600'
-                    : 'text-stone-400'
+                    ? 'bg-primary-100 text-primary-700'
+                    : 'text-stone-500'
                 }`}
               >
                 <Icon className="h-5 w-5" />
               </div>
               <span
                 className={`text-[11px] font-bold transition-colors ${
-                  isActive ? 'text-primary-600' : 'text-stone-400'
+                  isActive ? 'text-primary-700' : 'text-stone-500'
                 }`}
               >
                 {item.label}

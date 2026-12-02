@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { AppProvider, useApp } from '@/store';
+import { AppProvider } from '@/store';
+import { useApp } from '@/store-context';
 import { Toaster } from '@/components/Toaster';
 import { BottomNav } from '@/components/BottomNav';
 import { DesktopNav } from '@/components/DesktopNav';
@@ -8,18 +9,23 @@ import { MenuPage } from '@/pages/MenuPage';
 import { Tracking } from '@/pages/Tracking';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { AuthPage } from '@/pages/AuthPage';
 import { CartSheet } from '@/components/CartSheet';
 import { IdentitySheet } from '@/components/IdentitySheet';
 import { StallChangeDialog } from '@/components/StallChangeDialog';
 import { getOrdersByQueueCodes, updateOrderStatus } from '@/lib/orders';
+import { getStatusDelays } from '@/lib/simulation';
 import type { OrderStatus } from '@/lib/types';
 
-// Waktu simulasi perpindahan status otomatis (detik)
-const COOKING_DELAY_SEC = 15; // 15 detik -> Sedang Dimasak
-const READY_DELAY_SEC = 45;   // 45 detik -> Siap Diambil
-
 function AppContent() {
-  const { screen, history, updateHistoryStatus } = useApp();
+  const {
+    screen,
+    history,
+    updateHistoryStatus,
+    closeCart,
+    closeIdentity,
+    cancelStallChange,
+  } = useApp();
 
   const activeQueueCodes = useMemo(
     () =>
@@ -28,6 +34,18 @@ function AppContent() {
         .map((order) => order.queue_code),
     [history],
   );
+
+  // Tutup modal dengan tombol Escape agar bisa dipakai tanpa mouse.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      closeCart();
+      closeIdentity();
+      cancelStallChange();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [closeCart, closeIdentity, cancelStallChange]);
 
   // TIMER GLOBAL: memajukan status semua pesanan aktif berdasarkan waktu pembuatannya,
   // sehingga pesanan lama tidak tertinggal saat pengguna membuat pesanan baru.
@@ -46,11 +64,12 @@ function AppContent() {
             ? new Date(currentOrder.created_at).getTime()
             : Date.now();
           const elapsedSec = Math.floor((Date.now() - createdTime) / 1000);
+          const { cookingSec, readySec } = getStatusDelays(currentOrder.pickup_option);
 
           let targetStatus: OrderStatus = currentOrder.status;
-          if (elapsedSec >= READY_DELAY_SEC) {
+          if (elapsedSec >= readySec) {
             targetStatus = 'ready';
-          } else if (elapsedSec >= COOKING_DELAY_SEC) {
+          } else if (elapsedSec >= cookingSec) {
             targetStatus = 'cooking';
           }
 
@@ -90,10 +109,25 @@ function AppContent() {
   );
 }
 
+function AppGate() {
+  const { session } = useApp();
+
+  if (!session) {
+    return (
+      <div className="min-h-screen bg-stone-50">
+        <AuthPage />
+        <Toaster />
+      </div>
+    );
+  }
+
+  return <AppContent />;
+}
+
 export default function App() {
   return (
     <AppProvider>
-      <AppContent />
+      <AppGate />
     </AppProvider>
   );
 }

@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
   CartItem,
   HistoryOrder,
@@ -18,6 +10,16 @@ import type {
   StudentProfile,
 } from '@/lib/types';
 import { STALLS } from '@/lib/data';
+import {
+  endSession,
+  getSessionAccount,
+  loginAccount,
+  registerAccount,
+  startSession,
+  updateAccountProfile,
+  type Account,
+} from '@/lib/auth';
+import { AppContext } from '@/store-context';
 
 interface Toast {
   id: number;
@@ -30,8 +32,18 @@ interface PendingStallChange {
   stallId: StallId;
 }
 
-interface AppState {
+export interface AppState {
   screen: Screen;
+  session: Account | null;
+  login: (nim: string, password: string) => { ok: boolean; error?: string };
+  register: (input: {
+    name: string;
+    nim: string;
+    wa: string;
+    password: string;
+  }) => { ok: boolean; error?: string };
+  logout: () => void;
+  resetDemoData: () => void;
   selectedStallId: StallId | null;
   cart: CartItem[];
   cartOpen: boolean;
@@ -75,12 +87,21 @@ interface AppState {
 }
 
 const HISTORY_KEY = 'kantinfast_history';
-const PROFILE_KEY = 'kantinfast_profile';
 const LAST_ORDER_KEY = 'kantinfast_last_order';
 
-function loadHistory(): HistoryOrder[] {
+/** Riwayat & pesanan terakhir dipisah per akun agar tidak tercampur. */
+function historyStorageKey(nim: string | null): string {
+  return nim ? `${HISTORY_KEY}_${nim}` : HISTORY_KEY;
+}
+
+function lastOrderStorageKey(nim: string | null): string {
+  return nim ? `${LAST_ORDER_KEY}_${nim}` : LAST_ORDER_KEY;
+}
+
+function loadHistory(nim: string | null): HistoryOrder[] {
+  if (!nim) return [];
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = localStorage.getItem(historyStorageKey(nim));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -95,27 +116,18 @@ function loadHistory(): HistoryOrder[] {
   }
 }
 
-function loadLastOrderQueueCode(): string | null {
+function loadLastOrderQueueCode(nim: string | null): string | null {
+  if (!nim) return null;
   try {
-    return localStorage.getItem(LAST_ORDER_KEY);
+    return localStorage.getItem(lastOrderStorageKey(nim));
   } catch {
     return null;
   }
 }
-
-function loadProfile(): StudentProfile | null {
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as StudentProfile;
-  } catch {
-    return null;
-  }
-}
-
-const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Account | null>(() => getSessionAccount());
+  const sessionNim = session?.nim ?? null;
   const [screen, setScreenState] = useState<Screen>('home');
   const [selectedStallId, setSelectedStallId] = useState<StallId | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -127,31 +139,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [identityOpen, setIdentityOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [lastOrderQueueCode, setLastOrderQueueCodeState] = useState<string | null>(() =>
-    loadLastOrderQueueCode(),
+    loadLastOrderQueueCode(getSessionAccount()?.nim ?? null),
   );
   const [trackingQueueCode, setTrackingQueueCode] = useState<string | null>(null);
-  const [history, setHistory] = useState<HistoryOrder[]>(() => loadHistory());
-  const [profile, setProfileState] = useState<StudentProfile | null>(() => loadProfile());
+  const [history, setHistory] = useState<HistoryOrder[]>(() =>
+    loadHistory(getSessionAccount()?.nim ?? null),
+  );
+  const [profile, setProfileState] = useState<StudentProfile | null>(() => {
+    const account = getSessionAccount();
+    return account ? { name: account.name, nim: account.nim, wa: account.wa } : null;
+  });
 
   useEffect(() => {
+    if (!sessionNim) return;
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      localStorage.setItem(historyStorageKey(sessionNim), JSON.stringify(history));
     } catch {
       /* ignore */
     }
-  }, [history]);
-
-  useEffect(() => {
-    try {
-      if (profile) {
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-      } else {
-        localStorage.removeItem(PROFILE_KEY);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, [profile]);
+  }, [history, sessionNim]);
 
   const setScreen = useCallback((s: Screen) => {
     setScreenState(s);
@@ -286,14 +292,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const closeIdentity = useCallback(() => setIdentityOpen(false), []);
 
-  const setLastOrderQueueCode = useCallback((code: string) => {
-    setLastOrderQueueCodeState(code);
-    try {
-      localStorage.setItem(LAST_ORDER_KEY, code);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const setLastOrderQueueCode = useCallback(
+    (code: string) => {
+      setLastOrderQueueCodeState(code);
+      if (!sessionNim) return;
+      try {
+        localStorage.setItem(lastOrderStorageKey(sessionNim), code);
+      } catch {
+        /* ignore */
+      }
+    },
+    [sessionNim],
+  );
 
   const addHistory = useCallback((order: HistoryOrder) => {
     setHistory((prev) => [order, ...prev]);
@@ -311,9 +321,91 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setProfile = useCallback((p: StudentProfile | null) => {
-    setProfileState(p);
+  const setProfile = useCallback(
+    (p: StudentProfile | null) => {
+      setProfileState(p);
+
+      // Simpan perubahan profil ke akun yang sedang login (bukan cuma ke state).
+      if (p && sessionNim && (p.name !== session?.name || p.wa !== session?.wa)) {
+        const updated = updateAccountProfile(sessionNim, { name: p.name, wa: p.wa });
+        if (updated) setSession(updated);
+      }
+    },
+    [sessionNim, session?.name, session?.wa],
+  );
+
+  /** Menyiapkan state setelah login/daftar berhasil. */
+  const activateAccount = useCallback((account: Account) => {
+    startSession(account.nim);
+    setSession(account);
+    setProfileState({ name: account.name, nim: account.nim, wa: account.wa });
+    setHistory(loadHistory(account.nim));
+    setLastOrderQueueCodeState(loadLastOrderQueueCode(account.nim));
+    setTrackingQueueCode(null);
+    setCart([]);
+    setCartStallId(null);
+    setPickupOption('now');
+    setOrderNotes('');
+    setCartOpen(false);
+    setIdentityOpen(false);
+    setPendingStallChange(null);
+    setScreenState('home');
+    window.scrollTo({ top: 0 });
   }, []);
+
+  const login = useCallback(
+    (nim: string, password: string) => {
+      const result = loginAccount(nim, password);
+      if (!result.ok) return { ok: false, error: result.error };
+      activateAccount(result.account);
+      return { ok: true };
+    },
+    [activateAccount],
+  );
+
+  const register = useCallback(
+    (input: { name: string; nim: string; wa: string; password: string }) => {
+      const result = registerAccount(input);
+      if (!result.ok) return { ok: false, error: result.error };
+      // Sengaja TIDAK langsung login: pengguna diarahkan masuk manual
+      // agar tahu NIM & password yang baru dibuat.
+      return { ok: true };
+    },
+    [],
+  );
+
+  const logout = useCallback(() => {
+    endSession();
+    setSession(null);
+    setProfileState(null);
+    setHistory([]);
+    setLastOrderQueueCodeState(null);
+    setTrackingQueueCode(null);
+    setCart([]);
+    setCartStallId(null);
+    setPickupOption('now');
+    setOrderNotes('');
+    setCartOpen(false);
+    setIdentityOpen(false);
+    setPendingStallChange(null);
+    setScreenState('home');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  /** Menghapus seluruh data demo di perangkat, lalu kembali ke halaman login. */
+  const resetDemoData = useCallback(() => {
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key?.startsWith('kantinfast_')) keys.push(key);
+      }
+      keys.forEach((key) => localStorage.removeItem(key));
+    } catch {
+      /* ignore storage access errors */
+    }
+    logout();
+  }, [logout]);
 
   const cartCount = useMemo(() => cart.reduce((sum, c) => sum + c.qty, 0), [cart]);
   const cartTotal = useMemo(
@@ -323,6 +415,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppState = {
     screen,
+    session,
+    login,
+    register,
+    logout,
+    resetDemoData,
     selectedStallId,
     cart,
     cartOpen,
@@ -367,11 +464,3 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
-
-export function useApp() {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error('useApp must be used within AppProvider');
-  return ctx;
-}
-
-export { STALLS };

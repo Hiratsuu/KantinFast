@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronRight, Clock, Flame, Package, Search, Star, UtensilsCrossed } from 'lucide-react';
 import { STALLS } from '@/lib/data';
 import type { Stall } from '@/lib/types';
-import { useApp } from '@/store';
+import { useApp } from '@/store-context';
 import { CartBadge } from '@/components/CartBadge';
 
 export function Home() {
@@ -39,7 +39,7 @@ export function Home() {
   return (
     <div className="min-h-screen bg-stone-50">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-gradient-to-b from-primary-600 to-primary-500 pb-5 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] text-white shadow-lg md:top-16 md:pb-8 md:pt-8">
+      <header className="sticky top-0 z-40 bg-gradient-to-b from-primary-700 to-primary-600 pb-5 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] text-white shadow-lg md:top-16 md:pb-8 md:pt-8">
         <div className="mx-auto w-full max-w-6xl px-5 md:px-8">
           <div className="flex items-center justify-between md:hidden">
             <div className="flex items-center gap-2.5">
@@ -48,7 +48,7 @@ export function Home() {
               </div>
               <div>
                 <h1 className="text-xl font-extrabold leading-none tracking-tight">KantinFast</h1>
-                <p className="mt-0.5 text-xs text-white/80">Pesan dulu, ambil pas datang!</p>
+                <p className="mt-0.5 text-xs text-white/90">Pesan dulu, ambil pas datang!</p>
               </div>
             </div>
             <CartBadge count={cartCount} onClick={openCart} />
@@ -57,17 +57,17 @@ export function Home() {
           <div className="md:flex md:items-center md:justify-between md:gap-10">
             <div className="hidden md:block md:max-w-xl">
               <h1 className="text-3xl font-extrabold tracking-tight">Mau makan apa hari ini?</h1>
-              <p className="mt-2 text-sm font-medium text-white/80">
-                Pilih stan favoritmu, pesan sekarang, dan ambil tanpa antre.
+              <p className="mt-2 text-sm font-medium text-white/90">
+                Pilih stan favoritmu, pesan sekarang, dan ambil tanpa ngantri!.
               </p>
             </div>
 
             {/* Banner */}
-            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/15 px-4 py-3 backdrop-blur-sm md:mt-0 md:max-w-md md:flex-1">
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-primary-900/25 px-4 py-3 backdrop-blur-sm md:mt-0 md:max-w-md md:flex-1">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20">
-                <Clock className="h-4.5 w-4.5" />
+                <Clock className="h-[18px] w-[18px]" />
               </div>
-              <p className="text-sm font-medium leading-snug text-white/95">
+              <p className="text-sm font-medium leading-snug text-white">
                 Pesan sebelum kelas bubar, makanan siap pas kamu tiba!
               </p>
             </div>
@@ -79,17 +79,17 @@ export function Home() {
         {/* Search */}
         <div className="-mt-3 mb-5 md:mt-0 md:mb-6">
           <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-md ring-1 ring-stone-200/60">
-            <Search className="h-5 w-5 shrink-0 text-stone-400" />
+            <Search className="h-5 w-5 shrink-0 text-stone-500" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari warung atau menu..."
-              className="w-full bg-transparent text-sm font-medium text-stone-700 placeholder:text-stone-400 focus:outline-none"
+              className="w-full bg-transparent text-sm font-medium text-stone-700 placeholder:text-stone-500 focus:outline-none"
             />
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="text-xs font-semibold text-stone-400 hover:text-stone-600"
+                className="text-xs font-semibold text-stone-500 hover:text-stone-600"
               >
                 Hapus
               </button>
@@ -103,11 +103,11 @@ export function Home() {
             onClick={() => goToTracking(activeOrder.queue_code)}
             className="mb-5 flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-sm ring-1 ring-primary-200/70 transition-shadow hover:shadow-md md:mb-6"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
               <Package className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-primary-600">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
                 Pesanan Aktif
               </p>
               <p className="truncate text-sm font-bold text-stone-800">
@@ -115,7 +115,7 @@ export function Home() {
                 {activeOrder.status === 'cooking' ? 'Sedang dimasak' : 'Diproses'}
               </p>
             </div>
-            <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-primary-600">
+            <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-primary-700">
               Lihat Tiket
               <ChevronRight className="h-4 w-4" />
             </span>
@@ -125,7 +125,7 @@ export function Home() {
         {/* Section title */}
         <div className="mb-3 flex items-center justify-between md:mb-4">
           <h2 className="text-base font-bold text-stone-800 md:text-lg">Daftar Stan Kantin</h2>
-          <span className="text-xs font-medium text-stone-400">{filteredStalls.length} stan</span>
+          <span className="text-xs font-medium text-stone-500">{filteredStalls.length} stan</span>
         </div>
 
         {/* Stall list */}
@@ -178,7 +178,7 @@ function StallCard({ stall, onClick }: { stall: Stall; onClick: () => void }) {
           <Flame className="h-4 w-4 text-primary-500" />
           <p className="text-sm font-medium text-stone-600">{stall.tagline}</p>
         </div>
-        <p className="text-xs font-semibold text-stone-400">{stall.menu.length} menu</p>
+        <p className="text-xs font-semibold text-stone-500">{stall.menu.length} menu</p>
       </div>
     </button>
   );

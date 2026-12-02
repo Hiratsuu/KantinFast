@@ -13,9 +13,9 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/data';
 import type { Order, OrderStatus, StallId } from '@/lib/types';
-import { useApp } from '@/store';
+import { useApp } from '@/store-context';
 import { getOrderByQueueCode, updateOrderStatus } from '@/lib/orders';
-import { isLocalMode } from '@/lib/supabase';
+import { getEstimatedReadyAt } from '@/lib/simulation';
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof CheckCircle2 }[] = [
   { key: 'received', label: 'Pesanan Diterima', icon: Receipt },
@@ -90,7 +90,7 @@ export function Tracking() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-3 border-primary-200 border-t-primary-600" />
+          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-primary-200 border-t-primary-600" />
           <p className="text-sm font-medium text-stone-500">Memuat tiket antrean...</p>
         </div>
       </div>
@@ -104,10 +104,10 @@ export function Tracking() {
           <Receipt className="h-8 w-8 text-stone-300" />
         </div>
         <p className="text-sm font-bold text-stone-600">Tidak ada pesanan aktif</p>
-        <p className="mt-1 text-xs text-stone-400">Yuk buat pesanan baru di kantin!</p>
+        <p className="mt-1 text-xs text-stone-500">Yuk buat pesanan baru di kantin!</p>
         <button
           onClick={goHome}
-          className="btn-press mt-5 flex items-center gap-1.5 rounded-full bg-primary-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-700"
+          className="btn-press mt-5 flex items-center gap-1.5 rounded-full bg-primary-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-800"
         >
           <Home className="h-4 w-4" />
           Kembali ke Beranda
@@ -118,6 +118,15 @@ export function Tracking() {
 
   const currentStep = statusIndex(order.status);
   const isReady = order.status === 'ready';
+  const estimatedReady = getEstimatedReadyAt(order.created_at, order.pickup_option);
+  const estimatedReadyLabel = isReady
+    ? 'Sudah siap'
+    : order.pickup_option === 'now'
+      ? '±45 detik (demo)'
+      : `±15 menit (${estimatedReady.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })})`;
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -145,19 +154,19 @@ export function Tracking() {
           {/* Queue number card */}
           <div
             className={`relative overflow-hidden rounded-3xl p-6 text-center shadow-lg transition-colors ${
-              isReady ? 'bg-success-600' : 'bg-primary-600'
+              isReady ? 'bg-success-700' : 'bg-primary-700'
             }`}
           >
             <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
             <div className="absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-white/10" />
             <div className="relative">
-              <p className="text-sm font-semibold uppercase tracking-wider text-white/80">
+              <p className="text-sm font-semibold uppercase tracking-wider text-white">
                 Nomor Antrean
               </p>
               <h1 className="mt-1 text-5xl font-extrabold tracking-tight text-white drop-shadow">
                 {order.queue_code}
               </h1>
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 backdrop-blur">
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-stone-900/25 px-3 py-1 backdrop-blur">
                 <Sparkles className="h-3.5 w-3.5 text-white" />
                 <span className="text-xs font-bold text-white">
                   {isReady ? 'Makanan sudah siap diambil!' : 'Pesanan sedang diproses dapur'}
@@ -178,6 +187,7 @@ export function Tracking() {
                 label="Waktu Ambil"
                 value={order.pickup_option === 'now' ? 'Ambil Sekarang (±10 mnt)' : '15 Menit Lagi'}
               />
+              <InfoRow label="Estimasi Siap" value={estimatedReadyLabel} />
               <InfoRow
                 label="Pembayaran"
                 value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS'}
@@ -199,7 +209,7 @@ export function Tracking() {
                     />
                     <div>
                       <p className="text-sm font-semibold text-stone-700">{item.name}</p>
-                      <p className="text-xs text-stone-400">
+                      <p className="text-xs text-stone-500">
                         {item.qty} x {formatRupiah(item.price)}
                       </p>
                     </div>
@@ -218,7 +228,7 @@ export function Tracking() {
             )}
             <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3">
               <span className="text-sm font-medium text-stone-500">Total</span>
-              <span className="text-lg font-extrabold text-primary-600">
+              <span className="text-lg font-extrabold text-primary-700">
                 {formatRupiah(order.total_amount)}
               </span>
             </div>
@@ -248,7 +258,7 @@ export function Tracking() {
                             ? 'border-primary-500 bg-primary-500 text-white'
                             : isCurrent
                               ? `border-primary-500 ${isReady ? 'bg-success-500' : 'bg-primary-500'} text-white ${!isReady ? 'animate-pulse-soft' : ''}`
-                              : 'border-stone-200 bg-white text-stone-400'
+                              : 'border-stone-200 bg-white text-stone-500'
                         }`}
                       >
                         {isDone ? (
@@ -259,7 +269,7 @@ export function Tracking() {
                       </div>
                       <span
                         className={`text-center text-[11px] font-semibold leading-tight ${
-                          isCurrent ? 'text-primary-600' : isDone ? 'text-stone-600' : 'text-stone-400'
+                          isCurrent ? 'text-primary-700' : isDone ? 'text-stone-600' : 'text-stone-500'
                         }`}
                       >
                         {step.label}
@@ -272,7 +282,7 @@ export function Tracking() {
 
             {isReady && (
               <div className="mt-4 flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3">
-                <Package className="h-5 w-5 shrink-0 text-success-600" />
+                <Package className="h-5 w-5 shrink-0 text-success-700" />
                 <p className="text-sm font-bold text-success-700">
                   Makanan siap diambil! Datangi stan dan tunjukkan nomor antreanmu.
                 </p>
@@ -289,7 +299,7 @@ export function Tracking() {
               <div>
                 <h3 className="text-sm font-bold text-stone-800">Petunjuk Pengambilan</h3>
                 <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                  1. Pantau status hingga berubah menjadi <span className="font-bold text-success-600">"Siap Diambil!"</span>.<br />
+                  1. Pantau status hingga berubah menjadi <span className="font-bold text-success-700">"Siap Diambil!"</span>.<br />
                   2. Langsung datangi stan <strong>{order.stall_name}</strong>.<br />
                   3. Tunjukkan nomor antrean <strong>{order.queue_code}</strong> ke penjual untuk mengambil makananmu.
                 </p>
@@ -300,20 +310,19 @@ export function Tracking() {
           {/* Mode Demo */}
           <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-5">
             <div className="mb-2 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-stone-400" />
-              <p className="text-xs font-semibold text-stone-400">Mode Demo</p>
+              <Clock className="h-4 w-4 text-stone-500" />
+              <p className="text-xs font-semibold text-stone-500">Mode Demo</p>
             </div>
             <p className="mb-3 text-sm text-stone-500">
-              Gunakan tombol di bawah untuk mengubah status pesanan ini secara manual.
+              Status otomatis: “Ambil Sekarang” ±45 detik, sedangkan “15 Menit Lagi” mengikuti
+              waktu ambil ±15 menit. Tombol di bawah bisa memajukan status secara manual.
             </p>
-            {isLocalMode && (
-              <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
-                <p className="text-xs font-medium text-accent-700">
-                  Supabase belum dikonfigurasi. Pesanan disimpan di localStorage perangkat ini.
-                </p>
-              </div>
-            )}
+            <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+              <p className="text-xs font-medium text-accent-700">
+                Data demo: semua pesanan disimpan di localStorage perangkat ini (tanpa server).
+              </p>
+            </div>
             <button
               onClick={handleSimulate}
               disabled={isReady}
@@ -346,7 +355,7 @@ export function Tracking() {
                 goHome();
               }
             }}
-            className="btn-press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-primary-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-700"
+            className="btn-press flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-primary-700 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-600/30 hover:bg-primary-800"
           >
             <UtensilsCrossed className="h-4 w-4" />
             Pesan Lagi
@@ -360,7 +369,7 @@ export function Tracking() {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-xs font-medium text-stone-400">{label}</span>
+      <span className="text-xs font-medium text-stone-500">{label}</span>
       <span className="text-sm font-semibold text-stone-700">{value}</span>
     </div>
   );
