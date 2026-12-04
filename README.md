@@ -21,11 +21,9 @@ Aplikasi demo pemesanan makanan kantin kampus untuk proyek mata kuliah **Interak
 
 ## Akun Demo
 
-| Nama | NIM | Password | Perilaku |
-| --- | --- | --- | --- |
-| Budi Santoso | `2310512001` | `kantin123` | Bisa memakai tombol simulasi status di halaman tiket |
+Aplikasi otomatis menyiapkan satu akun demo khusus audit. **Kredensial akun demo diberikan langsung oleh penguji dan tidak ditampilkan di halaman login.**
 
-Akun demo dibuat otomatis saat halaman login pertama kali dibuka. Kredensialnya juga ditampilkan di halaman login.
+Akun demo punya tombol simulasi status di halaman tiket.
 
 **Akun pelanggan tidak dibuat otomatis.** Pengguna atau auditor membuat akun sendiri lewat tombol **Daftar**. Akun tersebut otomatis mendapat role **Pelanggan**: status pesanan mengikuti waktu nyata dan tidak ada tombol simulasi.
 
@@ -63,7 +61,7 @@ npm run lint
 
 ## Alur Demo 5 Menit
 
-1. Buka halaman login, masukkan akun **Demo** (`2310512001` / `kantin123`). Untuk mencoba sebagai pelanggan, klik **Daftar** dan buat akun sendiri.
+1. Buka halaman login, masuk dengan akun **Demo** yang diberikan penguji. Untuk mencoba sebagai pelanggan, klik **Daftar** dan buat akun sendiri.
 2. Pilih salah satu stan dan tambahkan menu ke keranjang.
 3. Buka keranjang, pilih waktu ambil, lalu lanjut ke identitas.
 4. Pilih pembayaran **Tunai** atau **QRIS**. Jika memilih QRIS, QR pembayaran langsung muncul dan nominalnya mengikuti total.
