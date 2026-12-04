@@ -14,6 +14,7 @@ Aplikasi demo pemesanan makanan kantin kampus untuk proyek mata kuliah **Interak
 - **Form identitas** yang otomatis terisi dari profil.
 - **Pembayaran Tunai atau QRIS** dengan QR code yang bisa dipindai (bukan transaksi nyata).
 - **Tiket antrean** dengan status real-time: Diterima → Sedang Dimasak → Siap Diambil.
+- **Notifikasi siap diambil** berupa pop-up dan bunyi lonceng saat status pesanan berubah menjadi “Siap Diambil”.
 - **Riwayat per akun** dengan fitur “Lihat Tiket” dan “Pesan Lagi”.
 - **Mode demo** untuk memajukan status pesanan secara manual (khusus akun Demo).
 - **Reset data demo** dari halaman Profil (khusus akun Demo).
@@ -96,6 +97,7 @@ Data bersifat **per browser/perangkat**. Menghapus data situs juga akan menghapu
 - Tombol simulasi status hanya tersedia untuk akun dengan role **Demo**. Akun **Pelanggan** harus menunggu waktu sebenarnya. Pembatasan ini bersifat UI; data localStorage tetap bisa dimodifikasi lewat DevTools seperti biasa.
 - Kode antrean dibuat unik di perangkat yang sama (`KF-100` sampai `KF-999`).
 - Sesi login tidak memakai token atau enkripsi; ini murni untuk kebutuhan demo kelas.
+- Notifikasi suara memakai Web Audio API. Browser dapat memblokir bunyi jika belum ada interaksi pengguna dengan halaman; pop-up tetap muncul.
 
 ## Struktur Proyek
 

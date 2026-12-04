@@ -12,10 +12,12 @@ import { ProfilePage } from '@/pages/ProfilePage';
 import { AuthPage } from '@/pages/AuthPage';
 import { CartSheet } from '@/components/CartSheet';
 import { IdentitySheet } from '@/components/IdentitySheet';
+import { OrderReadyAlert } from '@/components/OrderReadyAlert';
 import { StallChangeDialog } from '@/components/StallChangeDialog';
 import { getOrdersByQueueCodes, updateOrderStatus } from '@/lib/orders';
 import { getStatusDelays } from '@/lib/simulation';
 import { DEMO_ACCOUNT } from '@/lib/auth';
+import { notifyOrderReady } from '@/lib/notifications';
 import type { OrderStatus, OrderTiming } from '@/lib/types';
 
 function AppContent() {
@@ -81,6 +83,12 @@ function AppContent() {
 
           // Jika status harus maju, sinkronkan ke database/localStorage & store
           if (targetStatus !== currentOrder.status) {
+            if (targetStatus === 'ready') {
+              notifyOrderReady({
+                queueCode: currentOrder.queue_code,
+                stallName: currentOrder.stall_name,
+              });
+            }
             await updateOrderStatus(currentOrder.queue_code, targetStatus);
             updateHistoryStatus(currentOrder.queue_code, targetStatus);
           }
@@ -107,6 +115,7 @@ function AppContent() {
       <CartSheet />
       <IdentitySheet />
       <StallChangeDialog />
+      <OrderReadyAlert />
       <Toaster />
 
       {/* Bottom navigation — hidden on tracking (has its own bottom actions) */}

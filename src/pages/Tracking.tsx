@@ -17,6 +17,7 @@ import type { Order, OrderStatus, StallId } from '@/lib/types';
 import { useApp } from '@/store-context';
 import { getOrderByQueueCode, updateOrderStatus } from '@/lib/orders';
 import { getEstimatedReadyAt } from '@/lib/simulation';
+import { notifyOrderReady } from '@/lib/notifications';
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof CheckCircle2 }[] = [
   { key: 'received', label: 'Pesanan Diterima', icon: Receipt },
@@ -84,6 +85,13 @@ export function Tracking() {
       await updateOrderStatus(order.queue_code, nextStatus);
       setOrder({ ...order, status: nextStatus });
       updateHistoryStatus(order.queue_code, nextStatus);
+
+      if (nextStatus === 'ready') {
+        notifyOrderReady({
+          queueCode: order.queue_code,
+          stallName: order.stall_name,
+        });
+      }
     } catch (err) {
       console.error(err);
     }
