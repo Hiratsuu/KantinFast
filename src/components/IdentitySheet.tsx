@@ -325,6 +325,39 @@ export function IdentitySheet() {
                 </div>
               </button>
             </div>
+
+            {payment === 'qris' && (
+              <div className="mt-3 rounded-2xl border border-dashed border-accent-300 bg-white p-4">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-700">
+                    QRIS Demo
+                  </span>
+                  <span className="text-[11px] text-stone-500">Simulasi pembayaran</span>
+                </div>
+
+                <div className="mt-3 flex items-center gap-4">
+                  <div className="w-28 shrink-0 rounded-xl bg-white p-2 ring-1 ring-stone-200">
+                    <img
+                      src={`${import.meta.env.BASE_URL}qris-demo.svg`}
+                      alt="QR code QRIS demo KantinFast"
+                      className="h-auto w-full"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="text-sm font-bold text-stone-800">KantinFast Demo</p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">NMID: ID-DEMO-KANTINFAST</p>
+                    <p className="mt-2 text-xs text-stone-500">Nominal</p>
+                    <p className="text-lg font-extrabold text-primary-700">
+                      {formatRupiah(cartTotal)}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                      Scan dengan aplikasi pembayaran. QR ini hanya simulasi dan tidak memproses
+                      transaksi nyata.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Notes from cart (re-show) */}

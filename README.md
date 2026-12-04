@@ -7,23 +7,28 @@ Aplikasi demo pemesanan makanan kantin kampus untuk proyek mata kuliah **Interak
 ## Fitur
 
 - **Login & daftar akun** dengan NIM sebagai identitas masuk.
+- **Dua role akun bawaan**: akun **Demo** dengan tombol simulasi status, dan akun **Pelanggan** yang menunggu waktu nyata.
 - **Profil otomatis** terisi dari akun yang sedang login (NIM tidak dapat diubah).
 - **Pilih stan & menu** dengan pencarian, kategori, dan keranjang per stan.
 - **Keranjang** dengan ubah jumlah, hapus item, waktu ambil, dan catatan pesanan.
 - **Form identitas** yang otomatis terisi dari profil.
+- **Pembayaran Tunai atau QRIS** dengan QR code demo yang bisa dipindai (bukan transaksi nyata).
 - **Tiket antrean** dengan status real-time: Diterima → Sedang Dimasak → Siap Diambil.
 - **Riwayat per akun** dengan fitur “Lihat Tiket” dan “Pesan Lagi”.
-- **Mode demo** untuk memajukan status pesanan secara manual.
+- **Mode demo** untuk memajukan status pesanan secara manual (khusus akun Demo).
 - **Reset data demo** dari halaman Profil.
 - **Responsif** untuk ponsel dan desktop, dengan dukungan keyboard serta focus trap pada dialog.
 
-## Akun Demo
+## Akun Demo & Pelanggan
 
-| NIM | Password |
-| --- | --- |
-| `2310512001` | `kantin123` |
+| Role | Nama | NIM | Password | Perilaku |
+| --- | --- | --- | --- | --- |
+| **Demo** | Budi Santoso | `2310512001` | `kantin123` | Bisa memakai tombol simulasi status di halaman tiket |
+| **Pelanggan** | Siti Aminah | `2310512002` | `pelanggan123` | Menunggu waktu nyata, tanpa tombol simulasi |
 
-Akun demo dibuat otomatis saat halaman login pertama kali dibuka. Tersedia juga tombol **“Isi otomatis akun demo”**.
+Kedua akun dibuat otomatis saat halaman login pertama kali dibuka. Di halaman login tersedia tombol untuk mengisi masing-masing akun secara otomatis.
+
+Akun yang didaftarkan sendiri lewat tombol **Daftar** otomatis mendapat role **Pelanggan**.
 
 ## Cara Menjalankan
 
@@ -52,23 +57,26 @@ npm run lint
 
 ## Alur Demo 5 Menit
 
-1. Buka halaman login dan klik **“Isi otomatis akun demo”**, lalu masuk.
+1. Buka halaman login, pilih **Akun Demo** atau **Akun Pelanggan**, lalu masuk.
 2. Pilih salah satu stan dan tambahkan menu ke keranjang.
 3. Buka keranjang, pilih waktu ambil, lalu lanjut ke identitas.
-4. Konfirmasi pesanan dan tunjukkan tiket antrean.
-5. Status berubah otomatis:
+4. Pilih pembayaran **Tunai** atau **QRIS**. Jika memilih QRIS, QR demo akan muncul.
+5. Konfirmasi pesanan dan tunjukkan tiket antrean.
+6. Status berubah otomatis:
    - **Ambil Sekarang:** ±45 detik sampai “Siap Diambil”.
-   - **15 Menit Lagi:** ±15 menit (bisa dipercepat lewat tombol **Mode Demo**).
-6. Buka **Riwayat** untuk melihat tiket lama dan mencoba **Pesan Lagi**.
-7. Buka **Profil** untuk mengubah nama/WhatsApp atau melakukan **Reset Data Demo**.
+   - **15 Menit Lagi:** ±15 menit.
+7. Untuk akun **Demo**, gunakan tombol **“Simulasikan Status Berubah”** di halaman tiket agar tidak perlu menunggu.
+8. Untuk akun **Pelanggan**, tombol simulasi tidak muncul — status benar-benar mengikuti waktu.
+9. Buka **Riwayat** untuk melihat tiket lama dan mencoba **Pesan Lagi**.
+10. Buka **Profil** untuk melihat role akun, mengubah nama/WhatsApp, atau melakukan **Reset Data Demo**.
 
 ## Penyimpanan Data (localStorage)
 
 | Key | Isi |
 | --- | --- |
-| `kantinfast_accounts` | Daftar akun (nama, NIM, WhatsApp, hash password) |
+| `kantinfast_accounts` | Daftar akun (nama, NIM, WhatsApp, role, hash password) |
 | `kantinfast_session` | NIM akun yang sedang login |
-| `kantinfast_demo_seed_v1` | Penanda akun demo sudah dibuat |
+| `kantinfast_seed_accounts_v2` | Penanda akun Demo & Pelanggan sudah dibuat |
 | `kantinfast_orders` | Semua pesanan demo |
 | `kantinfast_history_<nim>` | Riwayat pesanan milik akun tertentu |
 | `kantinfast_last_order_<nim>` | Kode antrean terakhir milik akun tertentu |
@@ -79,8 +87,9 @@ Data bersifat **per browser/perangkat**. Menghapus data situs juga akan menghapu
 
 - Tidak ada backend; data hanya ada di browser pengguna.
 - Password disamarkan dengan hash demo (FNV-1a + salt), **bukan** algoritma produksi seperti bcrypt/Argon2. Jangan gunakan untuk data nyata.
-- Pembayaran (tunai/QRIS) hanya label di antarmuka; tidak ada transaksi sungguhan.
+- Pembayaran (tunai/QRIS) hanya simulasi. QR code QRIS berisi teks demo dan **tidak** memproses transaksi sungguhan.
 - Status pesanan disimulasikan dengan timer, bukan dikendalikan dapur sungguhan.
+- Tombol simulasi status hanya tersedia untuk akun dengan role **Demo**. Akun **Pelanggan** harus menunggu timer berjalan. Pembatasan ini bersifat UI; data localStorage tetap bisa dimodifikasi lewat DevTools seperti biasa.
 - Kode antrean dibuat unik di perangkat yang sama (`KF-100` sampai `KF-999`).
 - Sesi login tidak memakai token atau enkripsi; ini murni untuk kebutuhan demo kelas.
 

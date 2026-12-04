@@ -35,6 +35,7 @@ export interface CartItem extends MenuItem {
 export type PickupOption = 'now' | 'later';
 export type PaymentMethod = 'cash' | 'qris';
 export type OrderStatus = 'received' | 'cooking' | 'ready';
+export type AccountRole = 'demo' | 'customer';
 
 export interface Order {
   id: string;

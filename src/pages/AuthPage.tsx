@@ -11,7 +11,13 @@ import {
   User,
   UtensilsCrossed,
 } from 'lucide-react';
-import { DEMO_ACCOUNT, MIN_PASSWORD_LENGTH, ensureDemoAccount, normalizeNim } from '@/lib/auth';
+import {
+  CUSTOMER_ACCOUNT,
+  DEMO_ACCOUNT,
+  MIN_PASSWORD_LENGTH,
+  ensureSeedAccounts,
+  normalizeNim,
+} from '@/lib/auth';
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { useApp } from '@/store-context';
 
@@ -40,7 +46,7 @@ export function AuthPage() {
   useFocusTrap(successRef, Boolean(success));
 
   useEffect(() => {
-    ensureDemoAccount();
+    ensureSeedAccounts();
   }, []);
 
   // Setelah pop-up ditutup, kursor langsung ke kolom password di halaman login.
@@ -102,10 +108,10 @@ export function AuthPage() {
     setFocusPassword(true);
   };
 
-  const fillDemoAccount = () => {
+  const fillAccount = (account: typeof DEMO_ACCOUNT | typeof CUSTOMER_ACCOUNT) => {
     setMode('login');
-    setNim(DEMO_ACCOUNT.nim);
-    setPassword(DEMO_ACCOUNT.password);
+    setNim(account.nim);
+    setPassword(account.password);
     setError('');
   };
 
@@ -332,19 +338,55 @@ export function AuthPage() {
 
           {mode === 'login' && (
             <div className="mt-4 rounded-2xl bg-white/70 p-4 ring-1 ring-stone-200/60">
-              <p className="text-xs font-semibold text-stone-600">Mau coba cepat untuk demo?</p>
-              <p className="mt-1 text-xs text-stone-500">
-                Akun demo: <span className="font-bold text-stone-700">{DEMO_ACCOUNT.nim}</span> ·{' '}
-                <span className="font-bold text-stone-700">{DEMO_ACCOUNT.password}</span>
+              <p className="text-xs font-semibold text-stone-600">Akun siap pakai untuk audit</p>
+              <p className="mt-1 text-xs text-stone-500">Pilih akun untuk mengisi form otomatis.</p>
+
+              <div className="mt-3 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => fillAccount(DEMO_ACCOUNT)}
+                  className="btn-press flex min-h-14 w-full items-center gap-3 rounded-xl bg-primary-50 px-3 py-2 text-left ring-1 ring-primary-100 hover:bg-primary-100"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700">
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-stone-700">Akun Demo</span>
+                    <span className="block truncate text-[11px] text-stone-500">
+                      {DEMO_ACCOUNT.nim} · {DEMO_ACCOUNT.password}
+                    </span>
+                    <span className="block text-[10px] font-semibold text-primary-700">
+                      Bisa simulasi status pesanan
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fillAccount(CUSTOMER_ACCOUNT)}
+                  className="btn-press flex min-h-14 w-full items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-stone-200/70 hover:bg-stone-50"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-600">
+                    <User className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-stone-700">Akun Pelanggan</span>
+                    <span className="block truncate text-[11px] text-stone-500">
+                      {CUSTOMER_ACCOUNT.nim} · {CUSTOMER_ACCOUNT.password}
+                    </span>
+                    <span className="block text-[10px] font-semibold text-stone-500">
+                      Tanpa tombol simulasi, menunggu waktu nyata
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+                Akun demo dapat mempercepat status lewat tombol di halaman tiket. Akun pelanggan
+                mengikuti waktu ambil seperti pengguna biasa.
               </p>
-              <button
-                type="button"
-                onClick={fillDemoAccount}
-                className="btn-press mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary-50 px-3 text-xs font-bold text-primary-700 hover:bg-primary-100"
-              >
-                Isi otomatis akun demo
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
             </div>
           )}
         </div>

@@ -1,4 +1,4 @@
-import type { StudentProfile } from '@/lib/types';
+import type { AccountRole, StudentProfile } from '@/lib/types';
 
 /**
  * Autentikasi demo berbasis localStorage — TANPA server/database.
@@ -8,6 +8,7 @@ import type { StudentProfile } from '@/lib/types';
  */
 export interface Account extends StudentProfile {
   passwordHash: string;
+  role: AccountRole;
   createdAt: string;
 }
 
@@ -17,15 +18,31 @@ export type AuthResult =
 
 const ACCOUNTS_KEY = 'kantinfast_accounts';
 const SESSION_KEY = 'kantinfast_session';
-const SEED_KEY = 'kantinfast_demo_seed_v1';
+const SEED_KEY = 'kantinfast_seed_accounts_v2';
 const HASH_SALT = 'kantinfast-demo-v1';
 
-/** Akun contoh supaya demo di kelas bisa langsung dicoba. */
+/**
+ * Akun demo: boleh memakai tombol simulasi status agar auditor tidak perlu
+ * menunggu timer berjalan.
+ */
 export const DEMO_ACCOUNT = {
   name: 'Budi Santoso',
   nim: '2310512001',
   wa: '081234567890',
   password: 'kantin123',
+  role: 'demo',
+} as const;
+
+/**
+ * Akun pelanggan: perilaku sama seperti pengguna umum. Status pesanan hanya
+ * berubah mengikuti waktu ambil, tanpa tombol simulasi.
+ */
+export const CUSTOMER_ACCOUNT = {
+  name: 'Siti Aminah',
+  nim: '2310512002',
+  wa: '081298765432',
+  password: 'pelanggan123',
+  role: 'customer',
 } as const;
 
 export const MIN_PASSWORD_LENGTH = 6;
@@ -56,12 +73,26 @@ export function normalizeNim(value: string): string {
   return value.replace(/\D/g, '').slice(0, 15);
 }
 
+/** Akun lama belum punya role; akun demo dikenali dari NIM-nya. */
+function normalizeStoredAccount(account: Account): Account {
+  const role: AccountRole =
+    account.role === 'demo' || account.role === 'customer'
+      ? account.role
+      : account.nim === DEMO_ACCOUNT.nim
+        ? 'demo'
+        : 'customer';
+
+  return role === account.role ? account : { ...account, role };
+}
+
 function readAccounts(): Account[] {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Account[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed as Account[]).map(normalizeStoredAccount)
+      : [];
   } catch {
     return [];
   }
@@ -109,6 +140,7 @@ export function registerAccount(input: {
     nim,
     wa,
     passwordHash: hashPassword(input.password),
+    role: 'customer',
     createdAt: new Date().toISOString(),
   };
 
@@ -176,22 +208,46 @@ export function updateAccountProfile(
   return updated;
 }
 
-/** Membuat akun demo sekali saja (kalau belum ada akun sama sekali). */
-export function ensureDemoAccount() {
+/**
+ * Menyiapkan dua akun bawaan sekali saja:
+ * - akun demo dengan tombol simulasi status,
+ * - akun pelanggan tanpa tombol simulasi.
+ *
+ * Akun yang sudah ada tidak ditimpa, jadi profil pengguna tetap aman.
+ */
+export function ensureSeedAccounts() {
   try {
     if (localStorage.getItem(SEED_KEY)) return;
     localStorage.setItem(SEED_KEY, '1');
-    if (readAccounts().length > 0) return;
 
-    writeAccounts([
-      {
+    const accounts = readAccounts();
+    const existingNims = new Set(accounts.map((account) => account.nim));
+    const createdAt = new Date().toISOString();
+    const seeds: Account[] = [];
+
+    if (!existingNims.has(DEMO_ACCOUNT.nim)) {
+      seeds.push({
         name: DEMO_ACCOUNT.name,
         nim: DEMO_ACCOUNT.nim,
         wa: DEMO_ACCOUNT.wa,
         passwordHash: hashPassword(DEMO_ACCOUNT.password),
-        createdAt: new Date().toISOString(),
-      },
-    ]);
+        role: DEMO_ACCOUNT.role,
+        createdAt,
+      });
+    }
+
+    if (!existingNims.has(CUSTOMER_ACCOUNT.nim)) {
+      seeds.push({
+        name: CUSTOMER_ACCOUNT.name,
+        nim: CUSTOMER_ACCOUNT.nim,
+        wa: CUSTOMER_ACCOUNT.wa,
+        passwordHash: hashPassword(CUSTOMER_ACCOUNT.password),
+        role: CUSTOMER_ACCOUNT.role,
+        createdAt,
+      });
+    }
+
+    if (seeds.length > 0) writeAccounts([...seeds, ...accounts]);
   } catch {
     /* ignore */
   }

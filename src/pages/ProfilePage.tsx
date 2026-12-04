@@ -13,7 +13,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useApp } from '@/store-context';
 
 export function ProfilePage() {
-  const { profile, setProfile, goHome, showToast, logout, resetDemoData } = useApp();
+  const { session, profile, setProfile, goHome, showToast, logout, resetDemoData } = useApp();
+  const isDemoAccount = session?.role === 'demo';
   const [editing, setEditing] = useState(!profile);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -79,14 +80,33 @@ export function ProfilePage() {
                 </div>
                 <h2 className="mt-3 text-xl font-bold text-stone-800">{profile.name}</h2>
                 <div className="mt-1 flex items-center gap-1.5">
-                  <BadgeCheck className="h-4 w-4 text-success-500" />
-                  <span className="text-sm font-medium text-stone-500">Mahasiswa Aktif</span>
+                  <BadgeCheck className={`h-4 w-4 ${isDemoAccount ? 'text-primary-600' : 'text-success-500'}`} />
+                  <span className="text-sm font-medium text-stone-500">
+                    {isDemoAccount ? 'Akun Demo' : 'Akun Pelanggan'}
+                  </span>
                 </div>
+                <p className="mt-1 text-xs text-stone-500">
+                  {isDemoAccount
+                    ? 'Bisa mensimulasikan status pesanan'
+                    : 'Status pesanan mengikuti waktu nyata'}
+                </p>
               </div>
 
               <div className="mt-5 space-y-3">
                 <InfoRow icon={GraduationCap} label="NIM" value={profile.nim} />
                 {profile.wa && <InfoRow icon={Phone} label="WhatsApp" value={profile.wa} />}
+              </div>
+
+              <div
+                className={`mt-4 rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                  isDemoAccount
+                    ? 'bg-primary-50 text-primary-700'
+                    : 'bg-stone-50 text-stone-600'
+                }`}
+              >
+                {isDemoAccount
+                  ? 'Akun ini memiliki tombol “Simulasikan Status Berubah” di halaman tiket agar demo tidak perlu menunggu lama.'
+                  : 'Akun ini tidak memiliki tombol simulasi. Status pesanan berubah otomatis sesuai waktu ambil.'}
               </div>
             </div>
 

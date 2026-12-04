@@ -31,6 +31,7 @@ function statusIndex(status: OrderStatus): number {
 
 export function Tracking() {
   const {
+    session,
     lastOrderQueueCode,
     trackingQueueCode,
     goHome,
@@ -38,6 +39,7 @@ export function Tracking() {
     selectedStallId,
     updateHistoryStatus,
   } = useApp();
+  const isDemoAccount = session?.role === 'demo';
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,7 +77,7 @@ export function Tracking() {
   }, [fetchOrder]);
 
   const handleSimulate = async () => {
-    if (!order || order.status === 'ready') return;
+    if (!isDemoAccount || !order || order.status === 'ready') return;
     const nextStatus: OrderStatus = order.status === 'received' ? 'cooking' : 'ready';
     try {
       await updateOrderStatus(order.queue_code, nextStatus);
@@ -190,7 +192,7 @@ export function Tracking() {
               <InfoRow label="Estimasi Siap" value={estimatedReadyLabel} />
               <InfoRow
                 label="Pembayaran"
-                value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS'}
+                value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS (Demo)'}
               />
             </div>
           </div>
@@ -307,31 +309,54 @@ export function Tracking() {
             </div>
           </div>
 
-          {/* Mode Demo */}
-          <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-5">
-            <div className="mb-2 flex items-center gap-2">
-              <Clock className="h-4 w-4 text-stone-500" />
-              <p className="text-xs font-semibold text-stone-500">Mode Demo</p>
-            </div>
-            <p className="mb-3 text-sm text-stone-500">
-              Status otomatis: “Ambil Sekarang” ±45 detik, sedangkan “15 Menit Lagi” mengikuti
-              waktu ambil ±15 menit. Tombol di bawah bisa memajukan status secara manual.
-            </p>
-            <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
-              <p className="text-xs font-medium text-accent-700">
-                Data demo: semua pesanan disimpan di localStorage perangkat ini (tanpa server).
+          {isDemoAccount ? (
+            /* Mode Demo — hanya untuk akun dengan role demo */
+            <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-5">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <Clock className="h-4 w-4 text-stone-500" />
+                <p className="text-xs font-semibold text-stone-500">Mode Demo</p>
+                <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">
+                  Akun Demo
+                </span>
+              </div>
+              <p className="mb-3 text-sm text-stone-500">
+                Status otomatis: “Ambil Sekarang” ±45 detik, sedangkan “15 Menit Lagi” mengikuti
+                waktu ambil ±15 menit. Tombol di bawah bisa memajukan status secara manual.
               </p>
+              <div className="mb-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+                <p className="text-xs font-medium text-accent-700">
+                  Data demo: semua pesanan disimpan di localStorage perangkat ini (tanpa server).
+                </p>
+              </div>
+              <button
+                onClick={handleSimulate}
+                disabled={isReady}
+                className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-800 py-3 text-sm font-bold text-white hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isReady ? 'Pesanan Sudah Siap' : 'Simulasikan Status Berubah'}
+                {!isReady && <ChevronRight className="h-4 w-4" />}
+              </button>
             </div>
-            <button
-              onClick={handleSimulate}
-              disabled={isReady}
-              className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-800 py-3 text-sm font-bold text-white hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isReady ? 'Pesanan Sudah Siap' : 'Simulasikan Status Berubah'}
-              {!isReady && <ChevronRight className="h-4 w-4" />}
-            </button>
-          </div>
+          ) : (
+            /* Akun pelanggan: status mengikuti waktu nyata, tanpa tombol simulasi */
+            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
+              <div className="mb-2 flex items-center gap-2">
+                <Clock className="h-4 w-4 text-stone-500" />
+                <p className="text-xs font-semibold text-stone-500">Status Otomatis</p>
+              </div>
+              <p className="text-sm text-stone-500">
+                Akun pelanggan mengikuti waktu ambil sebenarnya: “Ambil Sekarang” ±45 detik,
+                sedangkan “15 Menit Lagi” ±15 menit. Tidak ada tombol simulasi untuk akun ini.
+              </p>
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
+                <p className="text-xs font-medium text-accent-700">
+                  Data demo: semua pesanan disimpan di localStorage perangkat ini (tanpa server).
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 
