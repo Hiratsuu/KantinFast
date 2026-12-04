@@ -27,7 +27,7 @@ Akun demo dibuat otomatis saat halaman login pertama kali dibuka. Tersedia juga 
 
 ## Cara Menjalankan
 
-Prasyarat: **Node.js 18+** dan npm.
+Prasyarat: **Node.js 20.19+ atau 22.12+** dan npm (dibutuhkan Vite 7).
 
 ```bash
 npm install
