@@ -18,7 +18,7 @@ export type AuthResult =
 
 const ACCOUNTS_KEY = 'kantinfast_accounts';
 const SESSION_KEY = 'kantinfast_session';
-const SEED_KEY = 'kantinfast_seed_accounts_v2';
+const SEED_KEY = 'kantinfast_demo_seed_v3';
 const HASH_SALT = 'kantinfast-demo-v1';
 
 /**
@@ -34,15 +34,14 @@ export const DEMO_ACCOUNT = {
 } as const;
 
 /**
- * Akun pelanggan: perilaku sama seperti pengguna umum. Status pesanan hanya
- * berubah mengikuti waktu ambil, tanpa tombol simulasi.
+ * Akun pelanggan bawaan dari versi sebelumnya. Tidak dibuat lagi; data ini
+ * hanya dipakai untuk membersihkan seed lama saat pengguna membuka aplikasi.
  */
-export const CUSTOMER_ACCOUNT = {
+const RETIRED_CUSTOMER_SEED = {
   name: 'Siti Aminah',
   nim: '2310512002',
   wa: '081298765432',
   password: 'pelanggan123',
-  role: 'customer',
 } as const;
 
 export const MIN_PASSWORD_LENGTH = 6;
@@ -209,19 +208,34 @@ export function updateAccountProfile(
 }
 
 /**
- * Menyiapkan dua akun bawaan sekali saja:
- * - akun demo dengan tombol simulasi status,
- * - akun pelanggan tanpa tombol simulasi.
+ * Menyiapkan satu akun bawaan: akun demo dengan tombol simulasi status.
  *
- * Akun yang sudah ada tidak ditimpa, jadi profil pengguna tetap aman.
+ * Akun pelanggan tidak dibuat otomatis. Pengguna (atau auditor) membuatnya
+ * sendiri lewat tombol “Daftar”. Akun yang sudah ada tidak ditimpa.
  */
 export function ensureSeedAccounts() {
   try {
+    // Bersihkan penanda seed versi lama agar tidak membingungkan audit.
+    localStorage.removeItem('kantinfast_seed_accounts_v2');
+    localStorage.removeItem('kantinfast_demo_seed_v1');
+
     if (localStorage.getItem(SEED_KEY)) return;
     localStorage.setItem(SEED_KEY, '1');
 
     const accounts = readAccounts();
-    const existingNims = new Set(accounts.map((account) => account.nim));
+
+    // Versi lama sempat membuat akun pelanggan bawaan. Hapus hanya jika
+    // akun itu masih persis seperti seed lama, agar akun buatan pengguna
+    // dengan NIM yang sama tidak ikut terhapus.
+    const cleaned = accounts.filter(
+      (account) =>
+        !(
+          account.nim === RETIRED_CUSTOMER_SEED.nim &&
+          account.name === RETIRED_CUSTOMER_SEED.name &&
+          account.passwordHash === hashPassword(RETIRED_CUSTOMER_SEED.password)
+        ),
+    );
+    const existingNims = new Set(cleaned.map((account) => account.nim));
     const createdAt = new Date().toISOString();
     const seeds: Account[] = [];
 
@@ -236,18 +250,9 @@ export function ensureSeedAccounts() {
       });
     }
 
-    if (!existingNims.has(CUSTOMER_ACCOUNT.nim)) {
-      seeds.push({
-        name: CUSTOMER_ACCOUNT.name,
-        nim: CUSTOMER_ACCOUNT.nim,
-        wa: CUSTOMER_ACCOUNT.wa,
-        passwordHash: hashPassword(CUSTOMER_ACCOUNT.password),
-        role: CUSTOMER_ACCOUNT.role,
-        createdAt,
-      });
+    if (seeds.length > 0 || cleaned.length !== accounts.length) {
+      writeAccounts([...seeds, ...cleaned]);
     }
-
-    if (seeds.length > 0) writeAccounts([...seeds, ...accounts]);
   } catch {
     /* ignore */
   }

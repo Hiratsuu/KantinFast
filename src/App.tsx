@@ -15,7 +15,8 @@ import { IdentitySheet } from '@/components/IdentitySheet';
 import { StallChangeDialog } from '@/components/StallChangeDialog';
 import { getOrdersByQueueCodes, updateOrderStatus } from '@/lib/orders';
 import { getStatusDelays } from '@/lib/simulation';
-import type { OrderStatus } from '@/lib/types';
+import { DEMO_ACCOUNT } from '@/lib/auth';
+import type { OrderStatus, OrderTiming } from '@/lib/types';
 
 function AppContent() {
   const {
@@ -64,7 +65,12 @@ function AppContent() {
             ? new Date(currentOrder.created_at).getTime()
             : Date.now();
           const elapsedSec = Math.floor((Date.now() - createdTime) / 1000);
-          const { cookingSec, readySec } = getStatusDelays(currentOrder.pickup_option);
+          // Pesanan lama belum menyimpan timing: anggap akun demo tetap cepat,
+          // akun lain mengikuti waktu nyata.
+          const timing: OrderTiming =
+            currentOrder.timing ??
+            (currentOrder.customer_nim === DEMO_ACCOUNT.nim ? 'demo' : 'realtime');
+          const { cookingSec, readySec } = getStatusDelays(currentOrder.pickup_option, timing);
 
           let targetStatus: OrderStatus = currentOrder.status;
           if (elapsedSec >= readySec) {

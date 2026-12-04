@@ -82,14 +82,14 @@ export function ProfilePage() {
                 <div className="mt-1 flex items-center gap-1.5">
                   <BadgeCheck className={`h-4 w-4 ${isDemoAccount ? 'text-primary-600' : 'text-success-500'}`} />
                   <span className="text-sm font-medium text-stone-500">
-                    {isDemoAccount ? 'Akun Demo' : 'Akun Pelanggan'}
+                    {isDemoAccount ? 'Akun Demo' : 'Mahasiswa Aktif'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-stone-500">
-                  {isDemoAccount
-                    ? 'Bisa mensimulasikan status pesanan'
-                    : 'Status pesanan mengikuti waktu nyata'}
-                </p>
+                {isDemoAccount && (
+                  <p className="mt-1 text-xs text-stone-500">
+                    Bisa mensimulasikan status pesanan
+                  </p>
+                )}
               </div>
 
               <div className="mt-5 space-y-3">
@@ -106,7 +106,7 @@ export function ProfilePage() {
               >
                 {isDemoAccount
                   ? 'Akun ini memiliki tombol “Simulasikan Status Berubah” di halaman tiket agar demo tidak perlu menunggu lama.'
-                  : 'Akun ini tidak memiliki tombol simulasi. Status pesanan berubah otomatis sesuai waktu ambil.'}
+                  : 'Pesananmu diproses sesuai waktu ambil yang dipilih.'}
               </div>
             </div>
 
@@ -150,16 +150,20 @@ export function ProfilePage() {
                 </button>
               )}
 
-              <button
-                onClick={() => setConfirmReset(true)}
-                className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-600 shadow-sm ring-1 ring-stone-200/60 hover:bg-stone-50"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Reset Data Demo
-              </button>
-              <p className="px-2 text-center text-[11px] leading-relaxed text-stone-500">
-                Menghapus semua akun, riwayat, dan pesanan di perangkat ini.
-              </p>
+              {isDemoAccount && (
+                <>
+                  <button
+                    onClick={() => setConfirmReset(true)}
+                    className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-sm font-bold text-stone-600 shadow-sm ring-1 ring-stone-200/60 hover:bg-stone-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Reset Data Demo
+                  </button>
+                  <p className="px-2 text-center text-[11px] leading-relaxed text-stone-500">
+                    Menghapus semua akun, riwayat, dan pesanan di perangkat ini.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         ) : (

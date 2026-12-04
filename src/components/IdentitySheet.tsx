@@ -8,6 +8,7 @@ import { useFocusTrap } from '@/lib/useFocusTrap';
 
 export function IdentitySheet() {
   const {
+    session,
     identityOpen,
     closeIdentity,
     cart,
@@ -26,6 +27,8 @@ export function IdentitySheet() {
     orderNotes,
     setOrderNotes,
   } = useApp();
+  const isDemoAccount = session?.role === 'demo';
+  const qrPanelRef = useRef<HTMLDivElement>(null);
 
   const [name, setName] = useState('');
   const [nim, setNim] = useState('');
@@ -45,6 +48,30 @@ export function IdentitySheet() {
       setWa(profile.wa);
     }
   }, [identityOpen, profile]);
+
+  // Saat QRIS dipilih, pastikan panel QR langsung terlihat tanpa perlu scroll.
+  useEffect(() => {
+    if (!identityOpen || payment !== 'qris') return;
+
+    const timer = window.setTimeout(() => {
+      const panel = qrPanelRef.current;
+      if (!panel) return;
+
+      const scroller = panel.closest('.overflow-y-auto') as HTMLElement | null;
+      if (!scroller) {
+        panel.scrollIntoView({ block: 'center' });
+        return;
+      }
+
+      const panelRect = panel.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      const relativeTop = panelRect.top - scrollerRect.top + scroller.scrollTop;
+      const target = relativeTop - (scroller.clientHeight - panelRect.height) / 2;
+      scroller.scrollTo({ top: Math.max(0, target), behavior: 'auto' });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [identityOpen, payment]);
 
   if (!identityOpen) return null;
 
@@ -76,6 +103,7 @@ export function IdentitySheet() {
         stall_name: stallName,
         items: cart,
         pickup_option: pickupOption,
+        timing: isDemoAccount ? ('demo' as const) : ('realtime' as const),
         notes: orderNotes.trim() || null,
         customer_name: name.trim(),
         customer_nim: nim.trim(),
@@ -100,6 +128,7 @@ export function IdentitySheet() {
         stall_name: stallName,
         items: cart.map((i) => ({ ...i })),
         pickup_option: pickupOption,
+        timing: created.timing,
         notes: orderNotes.trim() || null,
         total_amount: cartTotal,
         payment_method: payment,
@@ -258,7 +287,9 @@ export function IdentitySheet() {
                 }`}
               >
                 <span className="block text-sm font-bold text-stone-800">Ambil Sekarang</span>
-                <span className="mt-0.5 block text-xs text-stone-500">±45 detik (demo)</span>
+                <span className="mt-0.5 block text-xs text-stone-500">
+                  {isDemoAccount ? '±45 detik (demo)' : '±5 menit'}
+                </span>
               </button>
               <button
                 onClick={() => setPickupOption('later')}
@@ -327,32 +358,48 @@ export function IdentitySheet() {
             </div>
 
             {payment === 'qris' && (
-              <div className="mt-3 rounded-2xl border border-dashed border-accent-300 bg-white p-4">
-                <div className="flex items-center gap-2">
+              <div
+                ref={qrPanelRef}
+                role="region"
+                aria-label="Pembayaran QRIS"
+                className="mt-3 rounded-2xl border border-dashed border-accent-300 bg-white p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-accent-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-700">
-                    QRIS Demo
+                    {isDemoAccount ? 'QRIS Demo' : 'QRIS'}
                   </span>
-                  <span className="text-[11px] text-stone-500">Simulasi pembayaran</span>
+                  <span className="text-[11px] text-stone-500">
+                    {isDemoAccount ? 'Simulasi pembayaran' : 'Scan untuk membayar'}
+                  </span>
                 </div>
 
                 <div className="mt-3 flex items-center gap-4">
-                  <div className="w-28 shrink-0 rounded-xl bg-white p-2 ring-1 ring-stone-200">
+                  <div className="w-36 shrink-0 rounded-xl bg-white p-2 ring-1 ring-stone-200">
                     <img
                       src={`${import.meta.env.BASE_URL}qris-demo.svg`}
-                      alt="QR code QRIS demo KantinFast"
+                      alt={
+                        isDemoAccount
+                          ? 'QR code QRIS demo KantinFast'
+                          : 'QR code pembayaran QRIS KantinFast'
+                      }
                       className="h-auto w-full"
                     />
                   </div>
                   <div className="min-w-0 flex-1 text-left">
-                    <p className="text-sm font-bold text-stone-800">KantinFast Demo</p>
-                    <p className="mt-0.5 text-[11px] text-stone-500">NMID: ID-DEMO-KANTINFAST</p>
+                    <p className="text-sm font-bold text-stone-800">
+                      {isDemoAccount ? 'KantinFast Demo' : 'KantinFast'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      {isDemoAccount ? 'NMID: ID-DEMO-KANTINFAST' : 'NMID: ID-KANTINFAST-01'}
+                    </p>
                     <p className="mt-2 text-xs text-stone-500">Nominal</p>
                     <p className="text-lg font-extrabold text-primary-700">
                       {formatRupiah(cartTotal)}
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-                      Scan dengan aplikasi pembayaran. QR ini hanya simulasi dan tidak memproses
-                      transaksi nyata.
+                      {isDemoAccount
+                        ? 'Scan dengan aplikasi pembayaran. QR ini hanya simulasi dan tidak memproses transaksi nyata.'
+                        : 'Scan dengan aplikasi pembayaran, lalu tunjukkan bukti pembayaran ke kasir saat mengambil pesanan.'}
                     </p>
                   </div>
                 </div>

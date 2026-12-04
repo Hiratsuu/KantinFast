@@ -7,6 +7,7 @@ import {
   Info,
   ListChecks,
   Package,
+  QrCode,
   Receipt,
   Sparkles,
   UtensilsCrossed,
@@ -120,11 +121,19 @@ export function Tracking() {
 
   const currentStep = statusIndex(order.status);
   const isReady = order.status === 'ready';
-  const estimatedReady = getEstimatedReadyAt(order.created_at, order.pickup_option);
+  const orderTiming = order.timing ?? (isDemoAccount ? 'demo' : 'realtime');
+  const isDemoTiming = orderTiming === 'demo';
+  const estimatedReady = getEstimatedReadyAt(
+    order.created_at,
+    order.pickup_option,
+    orderTiming,
+  );
   const estimatedReadyLabel = isReady
     ? 'Sudah siap'
     : order.pickup_option === 'now'
-      ? '±45 detik (demo)'
+      ? isDemoTiming
+        ? '±45 detik (demo)'
+        : '±5 menit'
       : `±15 menit (${estimatedReady.toLocaleTimeString('id-ID', {
           hour: '2-digit',
           minute: '2-digit',
@@ -187,12 +196,24 @@ export function Tracking() {
               <InfoRow label="Stan Tujuan" value={order.stall_name} />
               <InfoRow
                 label="Waktu Ambil"
-                value={order.pickup_option === 'now' ? 'Ambil Sekarang (±45 detik demo)' : '15 Menit Lagi'}
+                value={
+                  order.pickup_option === 'now'
+                    ? isDemoTiming
+                      ? 'Ambil Sekarang (±45 detik)'
+                      : 'Ambil Sekarang (±5 menit)'
+                    : '15 Menit Lagi'
+                }
               />
               <InfoRow label="Estimasi Siap" value={estimatedReadyLabel} />
               <InfoRow
                 label="Pembayaran"
-                value={order.payment_method === 'cash' ? 'Bayar di Tempat (Tunai)' : 'QRIS (Demo)'}
+                value={
+                  order.payment_method === 'cash'
+                    ? 'Bayar di Tempat (Tunai)'
+                    : isDemoTiming
+                      ? 'QRIS (Demo)'
+                      : 'QRIS'
+                }
               />
             </div>
           </div>
@@ -235,6 +256,48 @@ export function Tracking() {
               </span>
             </div>
           </div>
+
+          {/* QRIS payment — tetap terlihat setelah pesanan dibuat */}
+          {order.payment_method === 'qris' && (
+            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-accent-600" />
+                <h2 className="text-sm font-bold text-stone-800">
+                  {isDemoTiming ? 'Pembayaran QRIS Demo' : 'Pembayaran QRIS'}
+                </h2>
+              </div>
+              <div className="mt-3 flex items-center gap-4">
+                <div className="w-32 shrink-0 rounded-xl bg-white p-2 ring-1 ring-stone-200">
+                  <img
+                    src={`${import.meta.env.BASE_URL}qris-demo.svg`}
+                    alt={
+                      isDemoTiming
+                        ? 'QR code QRIS demo KantinFast'
+                        : 'QR code pembayaran QRIS KantinFast'
+                    }
+                    className="h-auto w-full"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-stone-800">
+                    {isDemoTiming ? 'KantinFast Demo' : 'KantinFast'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-stone-500">
+                    {isDemoTiming ? 'NMID: ID-DEMO-KANTINFAST' : 'NMID: ID-KANTINFAST-01'}
+                  </p>
+                  <p className="mt-2 text-xs text-stone-500">Nominal</p>
+                  <p className="text-lg font-extrabold text-primary-700">
+                    {formatRupiah(order.total_amount)}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                    {isDemoTiming
+                      ? 'QR ini hanya simulasi dan tidak memproses transaksi nyata.'
+                      : 'Scan dengan aplikasi pembayaran, lalu tunjukkan bukti pembayaran ke kasir saat mengambil pesanan.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Progress tracker */}
           <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
@@ -339,22 +402,19 @@ export function Tracking() {
               </button>
             </div>
           ) : (
-            /* Akun pelanggan: status mengikuti waktu nyata, tanpa tombol simulasi */
+            /* Akun pelanggan: status mengikuti waktu nyata */
             <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200/60">
               <div className="mb-2 flex items-center gap-2">
                 <Clock className="h-4 w-4 text-stone-500" />
-                <p className="text-xs font-semibold text-stone-500">Status Otomatis</p>
+                <p className="text-xs font-semibold text-stone-500">Status Pesanan</p>
               </div>
               <p className="text-sm text-stone-500">
-                Akun pelanggan mengikuti waktu ambil sebenarnya: “Ambil Sekarang” ±45 detik,
-                sedangkan “15 Menit Lagi” ±15 menit. Tidak ada tombol simulasi untuk akun ini.
+                Pesanan diproses sesuai waktu ambil yang kamu pilih. Halaman ini diperbarui
+                otomatis saat status berubah.
               </p>
-              <div className="mt-3 flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" />
-                <p className="text-xs font-medium text-accent-700">
-                  Data demo: semua pesanan disimpan di localStorage perangkat ini (tanpa server).
-                </p>
-              </div>
+              <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-xs font-medium text-stone-600">
+                Estimasi siap: <span className="font-bold text-stone-700">{estimatedReadyLabel}</span>
+              </p>
             </div>
           )}
         </div>

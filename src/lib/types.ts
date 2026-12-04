@@ -36,6 +36,8 @@ export type PickupOption = 'now' | 'later';
 export type PaymentMethod = 'cash' | 'qris';
 export type OrderStatus = 'received' | 'cooking' | 'ready';
 export type AccountRole = 'demo' | 'customer';
+/** Demo memakai timer cepat; realtime mengikuti waktu ambil sebenarnya. */
+export type OrderTiming = 'demo' | 'realtime';
 
 export interface Order {
   id: string;
@@ -44,6 +46,7 @@ export interface Order {
   stall_name: string;
   items: CartItem[];
   pickup_option: PickupOption;
+  timing?: OrderTiming;
   notes: string | null;
   customer_name: string;
   customer_nim: string;
@@ -61,6 +64,7 @@ export interface HistoryOrder {
   stall_name: string;
   items: CartItem[];
   pickup_option: PickupOption;
+  timing?: OrderTiming;
   notes: string | null;
   total_amount: number;
   payment_method: PaymentMethod;

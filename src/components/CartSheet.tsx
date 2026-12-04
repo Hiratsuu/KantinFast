@@ -6,6 +6,7 @@ import { useApp } from '@/store-context';
 
 export function CartSheet() {
   const {
+    session,
     cart,
     cartOpen,
     cartStallId,
@@ -23,6 +24,7 @@ export function CartSheet() {
     setOrderNotes,
   } = useApp();
 
+  const isDemoAccount = session?.role === 'demo';
   const sheetRef = useRef<HTMLDivElement>(null);
   useFocusTrap(sheetRef, cartOpen);
 
@@ -175,7 +177,9 @@ export function CartSheet() {
                       <Clock className="h-4 w-4 text-primary-700" />
                       <span className="text-sm font-bold text-stone-800">Ambil Sekarang</span>
                     </div>
-                    <p className="mt-1 text-xs text-stone-500">±45 detik (demo)</p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      {isDemoAccount ? '±45 detik (demo)' : '±5 menit'}
+                    </p>
                   </button>
                   <button
                     onClick={() => setPickupOption('later')}
