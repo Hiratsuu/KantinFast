@@ -175,7 +175,7 @@ export function CartSheet() {
                       <Clock className="h-4 w-4 text-primary-700" />
                       <span className="text-sm font-bold text-stone-800">Ambil Sekarang</span>
                     </div>
-                    <p className="mt-1 text-xs text-stone-500">± 10 menit lagi</p>
+                    <p className="mt-1 text-xs text-stone-500">±45 detik (demo)</p>
                   </button>
                   <button
                     onClick={() => setPickupOption('later')}

@@ -58,7 +58,7 @@ export function Home() {
             <div className="hidden md:block md:max-w-xl">
               <h1 className="text-3xl font-extrabold tracking-tight">Mau makan apa hari ini?</h1>
               <p className="mt-2 text-sm font-medium text-white/90">
-                Pilih stan favoritmu, pesan sekarang, dan ambil tanpa ngantri!.
+                Pilih stan favoritmu, pesan sekarang, dan ambil tanpa antre!
               </p>
             </div>
 

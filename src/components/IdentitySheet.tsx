@@ -52,6 +52,10 @@ export function IdentitySheet() {
 
   const handleSubmit = async () => {
     setError('');
+    if (cart.length === 0) {
+      setError('Keranjang masih kosong. Pilih menu dulu ya!');
+      return;
+    }
     if (!name.trim()) {
       setError('Nama lengkap wajib diisi. Yuk isi dulu!');
       return;
@@ -209,14 +213,14 @@ export function IdentitySheet() {
                 name="nim"
                 autoComplete="off"
                 value={nim}
-                onChange={(e) => {
-                  setNim(e.target.value);
-                  setError('');
-                }}
-                placeholder="Contoh: 2310512001"
+                readOnly
+                aria-describedby="identity-nim-hint"
                 inputMode="numeric"
-                className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700 placeholder:text-stone-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                className="w-full cursor-not-allowed rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-500 focus:outline-none"
               />
+              <p id="identity-nim-hint" className="mt-1 text-xs text-stone-500">
+                NIM mengikuti akun yang sedang login dan tidak bisa diubah.
+              </p>
             </div>
 
             {/* WhatsApp */}
@@ -254,7 +258,7 @@ export function IdentitySheet() {
                 }`}
               >
                 <span className="block text-sm font-bold text-stone-800">Ambil Sekarang</span>
-                <span className="mt-0.5 block text-xs text-stone-500">± 10 mnt</span>
+                <span className="mt-0.5 block text-xs text-stone-500">±45 detik (demo)</span>
               </button>
               <button
                 onClick={() => setPickupOption('later')}

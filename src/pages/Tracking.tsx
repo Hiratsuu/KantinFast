@@ -185,7 +185,7 @@ export function Tracking() {
               <InfoRow label="Stan Tujuan" value={order.stall_name} />
               <InfoRow
                 label="Waktu Ambil"
-                value={order.pickup_option === 'now' ? 'Ambil Sekarang (±10 mnt)' : '15 Menit Lagi'}
+                value={order.pickup_option === 'now' ? 'Ambil Sekarang (±45 detik demo)' : '15 Menit Lagi'}
               />
               <InfoRow label="Estimasi Siap" value={estimatedReadyLabel} />
               <InfoRow
